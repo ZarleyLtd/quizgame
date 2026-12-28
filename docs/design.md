@@ -158,7 +158,7 @@ The TV page is only a display. It needs no remote control during the game, apart
 
 What the page needs:
 
-- **Simple code:** TV browsers can be older than phone browsers, so the TV page avoids recent browser features.
+- **Simple code:** TV browsers can be much older than phone browsers. The owner's Samsung runs a 2017 one (Chromium 56), so the TV page must work in that.
 - **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
 - **Sound:** optional. The game must make sense without it.

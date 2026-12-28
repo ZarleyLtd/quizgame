@@ -7,6 +7,9 @@ Thumbs.db
 supabase/.temp/
 supabase/.branches/
 
+# Photos of real TVs may show the owner's home or hold location data
+/docs/*.jpg
+
 # Questions and answers live only in the database. This repo is public.
 /data/
 /library/

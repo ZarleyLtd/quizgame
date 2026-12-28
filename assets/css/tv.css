@@ -1,9 +1,12 @@
 /* Sizes are in rem. The page script sets 1rem to 1% of a 16:9 picture's width.
-   Avoid recent CSS here (min(), clamp(), inset, gap in flexbox): TV browsers are often old. */
+   Must work in Chromium 56 (a 2018 Samsung TV): no grid, min(), clamp(), inset or flexbox gap. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { font-size: 1vw; }
+html { height: 100%; background: #24123a; font-size: 1vw; }
+/* Old browsers paint a full-screen page white wherever the body does not reach. */
+html:-webkit-full-screen { background: #24123a; }
 body {
+  min-height: 100vh;
   margin: 0;
   overflow: hidden;
   background: #24123a;
@@ -56,10 +59,9 @@ button:focus { outline: 0.3rem solid #fff; outline-offset: 0.2rem; }
 
 h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .answers {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-gap: 1.4rem;
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -0.7rem;
   padding: 0;
   list-style: none;
 }
@@ -67,7 +69,9 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 29rem;
   height: 8.6rem;
+  margin: 0.7rem;
   padding: 0 1.2rem;
   border-radius: 1rem;
   background: #ffd23f;
