@@ -414,7 +414,11 @@
 
   function final() {
     section('place', [view.players, view.teams], function () { return [el('h2', '', 'Game over')].concat(place()); });
-    if (view.me.isHost) section('again', 0, function () { return button('Play again', 'big', function (b) { act(b, 'again'); }); });
+    if (view.me.isHost) section('again', 0, function () { return another('big'); });
+  }
+
+  function another(style) {
+    return button('Start another game', style, function (b) { act(b, 'again'); });
   }
 
   var STAGES = { lobby: lobby, write: write, vote: vote, reveal: reveal, scores: scores, final: final };
@@ -442,7 +446,8 @@
       }));
       items.push(el('div', '', timings()));
     }
-    if (host && view.players.length > 1) {
+    if (host && stage === 'final') items.push(another('quiet'));
+    if (host && stage !== 'final' && view.players.length > 1) {
       var others = el('select', '', el('option', '', 'Remove a player…'), view.players.filter(function (p) { return !p.isHost; }).map(function (p) {
         var o = el('option', '', p.name);
         o.value = p.id;
