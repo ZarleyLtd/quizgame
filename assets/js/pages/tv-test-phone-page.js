@@ -58,6 +58,10 @@
     result.textContent = 'Did you hear a chime from the TV?';
     send({ type: 'sound' });
   };
+  document.getElementById('voice').onclick = function () {
+    result.textContent = 'Did you hear the TV read a question? Was it clear?';
+    send({ type: 'voice' });
+  };
   document.getElementById('sample').onclick = function () {
     result.textContent = 'Can everyone in the room read it?';
     send({ type: 'view', view: 'sample' });

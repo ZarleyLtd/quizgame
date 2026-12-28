@@ -16,6 +16,8 @@
   var lastReason = '';
   var log = loadLog();
   var audio = null;
+  var speech = window.speechSynthesis;
+  var utterance = null; // kept here because Chromium can drop one that nothing refers to
   var link = null;
 
   function el(id) { return document.getElementById(id); }
@@ -127,6 +129,84 @@
     }, 300);
   }
 
+  /* ---- Voice: whether the browser can read a question aloud ---- */
+
+  var VOICE_WAIT_MS = 5000;
+  var VOICE_TEXT = 'In 1923, jockey Frank Hayes won a horse race despite being what?';
+
+  function canSpeak() { return !!(speech && window.SpeechSynthesisUtterance); }
+
+  function englishVoices() {
+    return (speech.getVoices() || []).filter(function (v) { return /^en/i.test(v.lang); });
+  }
+
+  /** The list of voices often arrives a moment after the page opens. */
+  function showVoice() {
+    if (!canSpeak()) return set('voice', 'Not supported', 'bad');
+    var all = (speech.getVoices() || []).length;
+    var english = englishVoices().length;
+    if (english) set('voice', english + ' English, not tested yet', '');
+    else set('voice', all ? 'None marked as English: press Test voice' : 'None listed: press Test voice', 'warn');
+  }
+
+  function pickVoice() {
+    var voices = englishVoices();
+    var order = [/^en.IE/i, /^en.GB/i, /^en/i];
+    for (var i = 0; i < order.length; i++) {
+      for (var j = 0; j < voices.length; j++) if (order[i].test(voices[j].lang)) return voices[j];
+    }
+    return null;
+  }
+
+  /**
+   * A browser can accept the text and then stay silent, so only its "started"
+   * and "finished" events count, and a person still has to say they heard it.
+   */
+  function speak(from) {
+    if (!canSpeak()) return note('Voice is not supported');
+    var u = new SpeechSynthesisUtterance(VOICE_TEXT);
+    var voice = pickVoice();
+    var name = voice ? voice.name + ' (' + voice.lang + ')' : 'default voice';
+    var began = 0;
+    utterance = u;
+    u.lang = voice ? voice.lang : 'en-GB';
+    if (voice) u.voice = voice;
+
+    function finish(text, state) {
+      if (utterance !== u) return; // a newer test has taken over
+      clearTimeout(timer);
+      utterance = null;
+      set('voice', text, state);
+      note('Voice (' + from + '): ' + text);
+    }
+
+    var timer = setTimeout(function () {
+      if (began || utterance !== u) return;
+      finish('Silent: it never started', 'bad');
+      speech.cancel();
+    }, VOICE_WAIT_MS);
+    u.onstart = function () {
+      if (utterance !== u) return;
+      began = Date.now();
+      set('voice', 'Speaking: ' + name, 'good');
+    };
+    u.onend = function () {
+      var secs = began ? (Date.now() - began) / 1000 : 0;
+      // The sentence takes several seconds to say.
+      if (secs < 1) finish('Silent: it stopped at once', 'bad');
+      else finish('Spoke for ' + Math.round(secs) + ' s, ' + name, 'good');
+    };
+    u.onerror = function (e) { finish('Failed: ' + (e.error || 'no reason given'), 'bad'); };
+    set('voice', 'Starting…', '');
+    if (speech.speaking || speech.pending) speech.cancel();
+    speech.speak(u);
+  }
+
+  function initVoice() {
+    showVoice();
+    if (canSpeak()) speech.onvoiceschanged = function () { if (!utterance) showVoice(); };
+  }
+
   /* ---- Keeping the screen awake ---- */
 
   function keepAwake() {
@@ -166,6 +246,8 @@
       show(msg.view);
     } else if (msg.type === 'sound') {
       playSound('phone');
+    } else if (msg.type === 'voice') {
+      speak('phone');
     }
   }
 
@@ -243,6 +325,7 @@
     drawQr(phoneUrl);
     note('Page opened');
     initSound();
+    initVoice();
     keepAwake();
     tick();
     setInterval(tick, 1000);
@@ -253,6 +336,7 @@
     });
 
     el('btn-sound').onclick = function () { playSound('press'); };
+    el('btn-voice').onclick = function () { speak('press'); };
     el('btn-sample').onclick = function () { show('sample'); };
     el('btn-back').onclick = function () { show('checks'); };
     el('btn-clear').onclick = function () { log = []; note('Log cleared'); };

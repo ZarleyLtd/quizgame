@@ -162,6 +162,7 @@ What the page needs:
 - **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
 - **Sound:** optional. The game must make sense without it.
+- **Reading aloud:** planned for step 6, as a host setting that is off by default. The TV reads the question when it appears, then the answers when voting opens, using the browser's own voice. The timer starts when the reading finishes. The game must still work on a TV that has no voice, or when the voice fails partway. If the owner's Samsung can't speak, the fallback is recorded audio for the library questions.
 
 Phones don't need to be on the same Wi-Fi as the TV. Mobile data works.
 
@@ -239,12 +240,12 @@ Nothing runs continuously on the server. Each stage has a stored deadline, and a
 
 ## 10. Build order
 
-1. **TV test page.** Checks text size, live updates, sound, long idle periods and the screensaver. Try it in the Samsung browser, cast to the Shield and over HDMI.
+1. **TV test page.** Checks text size, live updates, sound, voice, long idle periods and the screensaver. Try it in the Samsung browser, cast to the Shield and over HDMI.
 2. **Core game.** Lobby, Bluff mode, individual and team play, with rotation within teams, game settings, sample wrong answers, basic admin page and a first set of about 50 questions.
 3. **Large groups.** Rotation of shown answers in individual games, and the 25-player simulation.
 4. **Quick quiz**, and the library extended to 150 questions.
 5. **Family questions.** Family codes, submission link, setter scoring and Family bluff.
-6. **Polish.** Sound, animation and anything learned from real games.
+6. **Polish.** Sound, questions and answers read aloud (section 6), animation and anything learned from real games.
 
 The game is playable with up to 8 people after step 2, and with a full house after step 3.
 
