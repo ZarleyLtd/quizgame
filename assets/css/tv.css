@@ -1,0 +1,88 @@
+/* Sizes are in rem. The page script sets 1rem to 1% of a 16:9 picture's width.
+   Avoid recent CSS here (min(), clamp(), inset, gap in flexbox): TV browsers are often old. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { font-size: 1vw; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #24123a;
+  color: #fff;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+}
+/* If any side of this line is missing, the TV is cropping the picture. */
+#edge {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  border: 0.3rem solid #ff6b6b;
+  pointer-events: none;
+}
+.screen { max-width: 100rem; margin: 0 auto; padding: 2.5rem 5rem; }
+h1 { margin: 0 0 1.2rem; color: #ffd23f; font-size: 3.6rem; line-height: 1; }
+
+.columns { display: flex; }
+.join { width: 24rem; margin-right: 4rem; text-align: center; }
+.join p { margin: 0.8rem 0 0; font-size: 1.8rem; }
+#qr { background: #fff; border-radius: 1rem; overflow: hidden; }
+#qr svg { display: block; width: 24rem; height: 24rem; }
+.join #code { margin-top: 0; color: #ffd23f; font-size: 4rem; font-weight: 700; letter-spacing: 0.6rem; }
+
+.report { flex: 1; }
+table { width: 100%; border-collapse: collapse; font-size: 1.7rem; }
+th, td { padding: 0.35rem 0; border-bottom: 1px solid #4a3568; text-align: left; }
+th { width: 17rem; color: #cbbbe0; font-weight: 400; }
+.good { color: #7ee2a8; }
+.warn { color: #ffd23f; }
+.bad { color: #ff9a9a; }
+#log { height: 11rem; margin: 1rem 0 0; padding: 0; overflow: hidden; list-style: none; color: #cbbbe0; font-size: 1.25rem; line-height: 1.55rem; }
+
+.buttons { margin: 1.2rem 0 0; }
+button {
+  margin-right: 1rem;
+  padding: 0.7rem 1.8rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: #ffd23f;
+  color: #24123a;
+  font-family: inherit;
+  font-size: 1.6rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:focus { outline: 0.3rem solid #fff; outline-offset: 0.2rem; }
+#agent { margin: 0.8rem 0 0; color: #a996c4; font-size: 1rem; }
+
+h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
+.answers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-gap: 1.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.answers li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 8.6rem;
+  padding: 0 1.2rem;
+  border-radius: 1rem;
+  background: #ffd23f;
+  color: #24123a;
+  font-size: 2.3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+.progress { margin: 1.6rem 0 1rem; font-size: 2.2rem; }
+
+#flash {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background: #7ee2a8;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+#flash.on { opacity: 0.8; transition: none; }

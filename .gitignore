@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+Thumbs.db
+.env
+.env.local
+*.log
+supabase/.temp/
+supabase/.branches/
+
+# Questions and answers live only in the database. This repo is public.
+/data/
+/library/

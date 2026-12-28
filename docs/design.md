@@ -1,0 +1,258 @@
+# QuizGame design
+
+Status: **agreed**, 28 December 2026. Building has started with the TV test page (step 1 in section 10).
+
+QuizGame is a party game for a room full of people. A TV shows an unusual question, players invent believable wrong answers on their phones, and everyone then tries to spot the true one. You score by finding the truth and by fooling other people.
+
+It is for private use by family and friends, with 3 to about 25 players. Most are in the same room, but someone elsewhere can join too.
+
+The main decisions are listed in [section 11](#11-main-decisions).
+
+## 1. How a game runs
+
+1. Someone opens the TV page. It creates a room and shows a QR code and a four-letter room code.
+2. Players scan the code and enter a name. The first to join is the **host**, who runs the game from their phone.
+3. The host chooses the main settings: game mode, individual or team play, number of questions and, optionally, a family code (section 5). Everything else has a default.
+4. Each question goes through the stages below.
+5. After the last question, the TV shows the winners. The host can start another game with the same players.
+
+| Stage | TV | Phone | Ends when |
+|---|---|---|---|
+| Write | Question, countdown, number finished | Box for a wrong answer | Everyone finishes, or 60 seconds pass |
+| Vote | Question and all the answers | The answers to choose from | Everyone votes, or 30 seconds pass |
+| Reveal | Each wrong answer that fooled someone, who wrote it and who fell for it, then the truth | "Watch the TV", then your own result | The host taps Next |
+| Scores | Leaderboard | Your score and position | The host taps Next |
+
+The host can also pause, skip a question, remove a player or end the game. If the host's phone dies, any player can take over as host after confirming.
+
+### More settings
+
+These sit in a "More settings" section on the host's phone, so that starting a game stays quick.
+
+| Setting | Default | Choices |
+|---|---|---|
+| Points for finding the truth | 1,000 | 0 to 2,000 |
+| Points for each person fooled | 500 | 0 to 1,000 |
+| Reduce fooling points in large groups | On | On or off |
+| Final question counts double | On | On or off |
+| Time to write | 60 seconds | 30, 45, 60, 90 or no limit |
+| Time to vote | 30 seconds | 20, 30, 45, 60 or no limit |
+| Wrong answers shown | Automatic (section 2) | Automatic, or 3 to 8 in total |
+| Scale up short-handed teams | On | On or off |
+| Points for fooling a teammate | Off | On or off |
+| Question categories | All | Any selection |
+
+- **Remembered:** the host's phone keeps the last settings used, with a "Reset to defaults" button.
+- **Fixed during a game:** only the timings can change once a game has started, so that every question is scored the same way.
+- **Shown to everyone:** the TV lobby lists the main rules in use.
+- **Team play:** the number of wrong answers shown is rounded so that every team has the same number.
+
+The rest of this document describes the default settings.
+
+## 2. Game modes
+
+All three modes use the same game with different settings.
+
+| Mode | Questions from | Write stage? |
+|---|---|---|
+| **Bluff** | The library | Yes |
+| **Family bluff** | The family's own questions, topped up from the library | Yes |
+| **Quick quiz** | Either | No. The wrong answers are the samples stored with the question |
+
+### Whose wrong answers are shown
+
+**Everyone writes a wrong answer for every question.** In larger games only some of them are shown, so that the TV stays readable. Whose are shown rotates as fairly as possible.
+
+| Game | Wrong answers shown per question |
+|---|---|
+| Individual, up to 8 players | Everyone's |
+| Individual, 9 or more players | 6 |
+| 2 teams | 3 from each team |
+| 3 teams | 2 from each team |
+| 4 to 6 teams | 1 from each team |
+
+- **Choosing fairly:** the game picks the players whose answers have been shown least often so far, and picks at random between equals. In team play it does this within each team.
+- **No answer in time:** the next player in line is used instead.
+- **Keeping people trying:** nobody knows whose answers will be shown until voting starts. A phone whose answer wasn't chosen then says so.
+- **Even turns:** the host sees which numbers of questions work out evenly. For example, with 24 individual players and 8 questions, everyone is shown twice.
+
+### Rules for answers
+
+- If there are fewer than 5 answers, sample wrong answers fill the gap.
+- If a player types the real answer or something very close to it, they are asked for a different one.
+- If two players write the same thing, it appears once and counts as shown for both. Both score, unless they are in the same team, when the team scores once.
+- Players never see their own answer as a choice.
+- All answers appear in capitals, so that typing style doesn't give the truth away.
+- Library questions will be suitable for children in the room. What players type is not filtered.
+
+## 3. Scoring
+
+| Event | Points |
+|---|---|
+| Choosing the true answer | 1,000 |
+| Each person fooled by your wrong answer | 500, or less in large groups |
+| Each person fooled by a sample wrong answer on a question you set | Half the points for fooling a person |
+| Choosing a sample wrong answer | 0 |
+
+- **Large groups:** without an adjustment, one good lie among 25 players would decide the game. When there are more than 7 people you could fool, the points for each become 3,500 (7 × the fooling points) divided by that number. With 20 people to fool, that is 175 each. Fooling everyone is therefore worth at most 3,500 in any size of group.
+- **Answers not shown:** these score nothing, which is why the rotation has to be fair.
+- **Final question:** all points count double.
+
+## 4. Individual and team play
+
+The host chooses one before the game starts. In both, **every player uses their own phone and scores individually**. A couple or group who prefer to share a phone simply join as one player.
+
+### Team play
+
+- There are 2 to 6 teams. Players choose a team in the lobby, or the host shuffles everyone into even teams.
+- A team's score is the total of its members' scores, with the points for finding the truth scaled up if the team is short-handed:
+
+  **team score = truth points × (size of largest team ÷ size of this team) + fooling points**
+
+- **Fooling points are not scaled.** Every team has the same number of wrong answers shown, whatever its size, so a small team has no disadvantage there.
+
+| Team | Players | Truth points | Multiplier | Fooling points | Team score |
+|---|---|---|---|---|---|
+| Reds | 5 | 6,000 | 1 | 3,000 | 9,000 |
+| Blues | 4 | 4,000 | 5 ÷ 4 = 1.25 | 4,500 | **9,500** |
+
+- The TV shows the scaled score, with the multiplier beside it so that nobody is puzzled by the numbers.
+- Fooling your own teammate scores nothing. Teammates may confer.
+- The final screen shows the winning team and also the best individual players.
+- The host is warned if one team is less than half the size of another, because one player's luck would then be multiplied too much.
+
+**Late arrivals and early leavers:** a fixed team size would be unfair if someone plays only half the game. The size used in the formula is therefore the number of questions each member was present for, added up across the team. When everyone plays throughout, this gives exactly the result above.
+
+## 5. Questions
+
+Each question has:
+
+- the question, the true answer and any other accepted spellings
+- 3 to 5 sample wrong answers
+- a category, and an optional fact to show at the reveal
+- its source: the library, or a family and the person who set it
+
+### The library
+
+- Claude drafts the library and checks each answer against a source. The starting target is 150 questions.
+- **It must never be committed to GitHub.** The repo is public, so the questions exist only in the database. The admin page can export a backup copy.
+- The admin page hides answers until they are tapped, so the owner can still play.
+- Players can flag a question as wrong or poor. Flagged questions are left out of games until someone reviews them on the admin page.
+
+### Family questions
+
+- Each family has a **family code**. Entering it in the lobby makes that family's questions available and avoids questions the family has already played.
+- Each family also has a private link for sending in questions beforehand. People see only the questions they sent themselves.
+- When a family code is entered, players who sent in questions pick their name from a list. This tells the game which questions are theirs.
+- **Setters sit out their own questions.** They don't write or vote, but they score when their sample wrong answers fool people.
+
+## 6. The TV screen
+
+The TV page is only a display. It needs no remote control during the game, apart from possibly one press to allow sound. It holds nothing secret, so several screens can show the same game. Someone at a distance can open it on a laptop and follow along.
+
+| Way of showing it | Notes |
+|---|---|
+| Laptop with HDMI | The most reliable. The recommended route at a relative's house |
+| Samsung TV's own browser | Preferred at home if it passes the test in section 10. The address needs entering only once, then bookmarking |
+| Casting a Chrome tab to the Nvidia Shield | The laptop must stay on, because this mirrors its tab |
+
+What the page needs:
+
+- **Simple code:** TV browsers can be older than phone browsers, so the TV page avoids recent browser features.
+- **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
+- **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
+- **Sound:** optional. The game must make sense without it.
+
+Phones don't need to be on the same Wi-Fi as the TV. Mobile data works.
+
+## 7. Technical design
+
+QuizGame follows the usual CursorSites structure: static HTML, plain CSS and vanilla JS on GitHub Pages, with one Edge Function and one schema on the shared **Apps** Supabase project. Scrabble is the closest reference app.
+
+### Pages
+
+| Page | Purpose |
+|---|---|
+| `index.html` | Join with a room code, or open the TV screen |
+| `tv.html` | Shared display. Creates a room if the address has none |
+| `play.html?room=` | Player's phone, including the host controls |
+| `submit.html?family=` | Send in family questions |
+| `admin.html` | Manage the library, families and flagged questions |
+
+### Backend
+
+- **Edge Function:** `quizgame-api`, deployed with `--no-verify-jwt`. It makes every change and decides what each screen may see.
+- **Schema:** `quizgame`. Migrations hold the structure only, never questions, and are applied with `apply_migration`.
+- **Database access:** changes that must happen as one step run in Postgres functions, called through the Supabase client. Scrabble opens a direct database connection for each request, which is a poor fit for 25 phones calling at once.
+- **Dashboard step:** `quizgame` must be added to the project's Exposed Schemas.
+
+| Table | Holds |
+|---|---|
+| `families` | Family code and private submission link |
+| `setters` | People who have sent in questions |
+| `questions` | Library and family questions, with their sample wrong answers |
+| `question_flags` | Problems reported by players |
+| `games` | Room code, all the settings, current stage and its deadline |
+| `players` | Name, secret token, team, host flag, score |
+| `rounds` | Each question used in a game, and which answers were shown in what order |
+| `answers` | Every wrong answer written in a round, who wrote it and whether it was shown |
+| `votes` | Who chose what |
+| `game_pulse` | The "something changed" signal. The only table browsers can read directly |
+
+Questions already played are worked out from `rounds`, so there is no separate history table. Rooms that never start a game are deleted after a day.
+
+### Keeping screens in step
+
+- When a game changes stage, the server updates `game_pulse`. Each screen is notified and fetches its own view.
+- **Only stage changes send a signal.** The free plan allows 100 realtime messages a second, and exceeding it disconnects people. Signalling all 25 phones for each of 25 answers would mean about 650 messages in a few seconds.
+- The TV asks for progress ("14 of 22 answered") every 2 seconds instead.
+- After a signal, each phone waits a random fraction of a second before fetching, to spread the load.
+- If the live connection is lost, every visible screen checks every few seconds until it returns. Scrabble's version stops after two minutes, which would freeze a TV.
+
+### Timers
+
+Nothing runs continuously on the server. Each stage has a stored deadline, and any screen can ask to move on once it has passed. The server checks the time and moves on once only, however many screens ask. Countdowns use the server's clock, so a phone with the wrong time doesn't matter.
+
+### Secrets
+
+- Before the reveal, the true answer and the authors of wrong answers are never sent to any screen.
+- Each phone stores a secret token for its player. It restores the player after the phone locks or the page reloads.
+- The admin password is checked only on the server and never appears in the public code. Repeated wrong attempts are blocked.
+- The browser holds only the project's public key, used for the live signal.
+
+## 8. Shared patterns
+
+| Pattern | Use |
+|---|---|
+| Brief message | "Too close to the real answer", "Vote saved" |
+| Confirm dialog | End game, remove player, take over as host |
+| Working indicator | Slow saves |
+| JP logo | Footer of the join page |
+| Installable app, feedback reports | Possibly later |
+| User accounts, contextual help | Not used |
+
+## 9. Testing
+
+- Automated tests cover scoring, team scaling, fair rotation of shown answers and matching of answers.
+- A script simulates 25 players answering at the same moment, to check the realtime limit and that no answers are lost.
+- Before the first real event, play a full game with a few phones on the actual TV.
+
+## 10. Build order
+
+1. **TV test page.** Checks text size, live updates, sound, long idle periods and the screensaver. Try it in the Samsung browser, cast to the Shield and over HDMI.
+2. **Core game.** Lobby, Bluff mode, individual and team play, with rotation within teams, game settings, sample wrong answers, basic admin page and a first set of about 50 questions.
+3. **Large groups.** Rotation of shown answers in individual games, and the 25-player simulation.
+4. **Quick quiz**, and the library extended to 150 questions.
+5. **Family questions.** Family codes, submission link, setter scoring and Family bluff.
+6. **Polish.** Sound, animation and anything learned from real games.
+
+The game is playable with up to 8 people after step 2, and with a full house after step 3.
+
+## 11. Main decisions
+
+1. **Scoring:** the points in section 3, including smaller fooling points in large groups and a double-points final question.
+2. **Team fairness:** scaling only the points for finding the truth, and scaling by questions played so that late arrivals are treated fairly.
+3. **Teammates:** no points for fooling your own team, and conferring is allowed.
+4. **Large groups:** everyone writes, and a fair rotation decides whose answers are shown, using the numbers in section 2.
+5. **Web address:** the app is called QuizGame, but the repo is lowercase `quizgame`. The TV address is then `zarleyltd.github.io/quizgame/tv`, which is easier to type with a remote.
+6. **Public repo:** the code, and this document, are public. The questions are not.

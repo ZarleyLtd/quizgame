@@ -1,0 +1,257 @@
+/**
+ * TV test page: reports what this TV's browser can do.
+ * Old-style JavaScript on purpose (see test-channel.js).
+ */
+(function () {
+  'use strict';
+
+  var LOG_KEY = 'quizgame_tv_test_log';
+  var CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
+  var startedAt = Date.now();
+  var lastTick = startedAt;
+  var longestGap = 0;
+  var drops = 0;
+  var everConnected = false;
+  var wasConnected = false;
+  var log = loadLog();
+  var audio = null;
+  var link = null;
+
+  function el(id) { return document.getElementById(id); }
+
+  function set(id, text, state) {
+    var node = el(id);
+    node.textContent = text;
+    node.className = state || '';
+  }
+
+  /* ---- Log: kept across reloads, in case the TV restarts the page ---- */
+
+  function loadLog() {
+    try { return JSON.parse(localStorage.getItem(LOG_KEY)) || []; } catch (e) { return []; }
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+
+  function note(text) {
+    var d = new Date();
+    log.push(pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '  ' + text);
+    log = log.slice(-30);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch (e) {}
+    drawLog();
+  }
+
+  function drawLog() {
+    var list = el('log');
+    list.innerHTML = '';
+    log.slice(-7).reverse().forEach(function (line) {
+      var li = document.createElement('li');
+      li.textContent = line;
+      list.appendChild(li);
+    });
+  }
+
+  /* ---- Size: one rem is 1% of the width of a 16:9 picture ---- */
+
+  function resize() {
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    document.documentElement.style.fontSize = Math.min(w / 100, h / 56.25) + 'px';
+    set('screen-size', w + ' × ' + h + ' (pixel ratio ' + (window.devicePixelRatio || 1) + ')');
+  }
+
+  function browserName() {
+    var ua = navigator.userAgent;
+    var chrome = /Chrom(?:e|ium)\/(\d+)/.exec(ua);
+    var name = 'Other browser';
+    if (/Tizen/i.test(ua)) name = 'Samsung TV';
+    else if (/Web0S|webOS/i.test(ua)) name = 'LG TV';
+    else if (/Android/i.test(ua)) name = 'Android';
+    else if (/Windows/i.test(ua)) name = 'Windows';
+    else if (/Macintosh/i.test(ua)) name = 'Mac';
+    return name + (chrome ? ', Chromium ' + chrome[1] : '');
+  }
+
+  /* ---- Sound ---- */
+
+  function showSound() {
+    if (!audio) return set('sound', 'Not supported', 'bad');
+    if (audio.state === 'running') set('sound', 'Allowed', 'good');
+    else set('sound', 'Needs one press on this page', 'warn');
+  }
+
+  function initSound() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      try { audio = new Ctx(); audio.onstatechange = showSound; } catch (e) { audio = null; }
+    }
+    showSound();
+  }
+
+  function tone(freq, at) {
+    var osc = audio.createOscillator();
+    var gain = audio.createGain();
+    osc.frequency.value = freq;
+    osc.connect(gain);
+    gain.connect(audio.destination);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.4, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+    osc.start(at);
+    osc.stop(at + 0.4);
+  }
+
+  function chime() {
+    var t = audio.currentTime;
+    tone(523, t);
+    tone(659, t + 0.15);
+    tone(784, t + 0.3);
+  }
+
+  /**
+   * from: 'phone' or 'press'. Browsers may block sound until someone presses
+   * something on this page. A blocked resume() just waits, so check the result.
+   */
+  function playSound(from) {
+    if (!audio) return note('Sound is not supported');
+    if (audio.state !== 'running') audio.resume();
+    setTimeout(function () {
+      showSound();
+      if (audio.state === 'running') {
+        chime();
+        note('Sound played (' + from + ')');
+      } else {
+        note('Sound was blocked (' + from + ')');
+      }
+    }, 300);
+  }
+
+  /* ---- Keeping the screen awake ---- */
+
+  function keepAwake() {
+    if (!navigator.wakeLock) return set('awake', 'Not supported: watch for a screensaver', 'warn');
+    navigator.wakeLock.request('screen').then(function (lock) {
+      set('awake', 'On', 'good');
+      lock.addEventListener('release', function () {
+        set('awake', 'Released', 'warn');
+        note('Screen lock released');
+      });
+    }, function () {
+      set('awake', 'Refused', 'warn');
+    });
+  }
+
+  /* ---- Views and messages ---- */
+
+  function show(view) {
+    el('checks').hidden = view !== 'checks';
+    el('sample').hidden = view !== 'sample';
+  }
+
+  function flash() {
+    var box = el('flash');
+    box.className = 'on';
+    setTimeout(function () { box.className = ''; }, 400);
+  }
+
+  function onMessage(msg) {
+    if (msg.type === 'ping') {
+      link.send({ type: 'pong', id: msg.id });
+      flash();
+    } else if (msg.type === 'rtt') {
+      set('delay', msg.ms + ' ms there and back', msg.ms < 1000 ? 'good' : 'warn');
+      note('Phone signal: ' + msg.ms + ' ms');
+    } else if (msg.type === 'view' && (msg.view === 'checks' || msg.view === 'sample')) {
+      show(msg.view);
+    } else if (msg.type === 'sound') {
+      playSound('phone');
+    }
+  }
+
+  function onStatus(connected) {
+    if (connected) {
+      set('live', 'Connected' + (drops ? ', after ' + drops + ' dropped' : ''), 'good');
+      if (!wasConnected) note(everConnected ? 'Live updates reconnected' : 'Live updates connected');
+      everConnected = true;
+    } else {
+      set('live', 'Not connected, retrying', 'bad');
+      if (wasConnected) { drops++; note('Live updates dropped'); }
+    }
+    wasConnected = connected;
+  }
+
+  function tick() {
+    var now = Date.now();
+    var gap = Math.round((now - lastTick) / 1000);
+    lastTick = now;
+    if (gap >= 5) {
+      longestGap = Math.max(longestGap, gap);
+      note('Page was paused for ' + gap + ' seconds');
+    }
+    var mins = Math.floor((now - startedAt) / 60000);
+    set('uptime', mins + ' min' + (longestGap ? ', longest pause ' + longestGap + ' s' : ', no pauses'),
+      longestGap ? 'warn' : 'good');
+  }
+
+  /* ---- Room code: kept in the address, so a refresh returns to it ---- */
+
+  function roomCode() {
+    var found = /[?&]code=([A-Z]{4})\b/.exec(location.search);
+    if (found) return found[1];
+    var code = '';
+    for (var i = 0; i < 4; i++) {
+      code += CODE_LETTERS.charAt(Math.floor(Math.random() * CODE_LETTERS.length));
+    }
+    history.replaceState(null, '', location.pathname + '?code=' + code);
+    return code;
+  }
+
+  function drawQr(url) {
+    var qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    el('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+  }
+
+  function start() {
+    var code = roomCode();
+    var phoneUrl = location.href.replace(/[^\/]*([?#].*)?$/, '') + 'tv-test-phone.html?code=' + code;
+
+    resize();
+    window.addEventListener('resize', resize);
+    set('browser', browserName());
+    el('code').textContent = code;
+    el('agent').textContent = navigator.userAgent;
+    drawQr(phoneUrl);
+    note('Page opened');
+    initSound();
+    keepAwake();
+    tick();
+    setInterval(tick, 1000);
+
+    document.addEventListener('visibilitychange', function () {
+      note(document.hidden ? 'Page hidden' : 'Page visible again');
+      if (!document.hidden) keepAwake();
+    });
+
+    el('btn-sound').onclick = function () { playSound('press'); };
+    el('btn-sample').onclick = function () { show('sample'); };
+    el('btn-back').onclick = function () { show('checks'); };
+    el('btn-clear').onclick = function () { log = []; note('Log cleared'); };
+    el('btn-full').onclick = function () {
+      var root = document.documentElement;
+      var request = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (!request) return note('Full screen is not supported');
+      var result = request.call(root);
+      if (result && result.catch) result.catch(function () { note('Full screen was refused'); });
+    };
+
+    link = TestChannel.open(code, onMessage, onStatus);
+    if (!link) {
+      set('live', 'Library failed to load', 'bad');
+      note('Live library failed to load: old browser or no internet');
+    }
+  }
+
+  start();
+})();

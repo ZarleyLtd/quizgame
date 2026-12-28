@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>QuizGame TV test</title>
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/tv.css">
+</head>
+<body>
+  <div id="edge"></div>
+
+  <section id="checks" class="screen">
+    <h1>TV test</h1>
+    <div class="columns">
+      <div class="join">
+        <div id="qr"></div>
+        <p>Scan with your phone</p>
+        <p id="code"></p>
+      </div>
+      <div class="report">
+        <table>
+          <tr><th>Live updates</th><td id="live">Connecting…</td></tr>
+          <tr><th>Phone signal</th><td id="delay">Not tested yet</td></tr>
+          <tr><th>Sound</th><td id="sound"></td></tr>
+          <tr><th>Keep screen awake</th><td id="awake"></td></tr>
+          <tr><th>Open for</th><td id="uptime"></td></tr>
+          <tr><th>Browser</th><td id="browser"></td></tr>
+          <tr><th>Screen</th><td id="screen-size"></td></tr>
+        </table>
+        <ul id="log"></ul>
+      </div>
+    </div>
+    <p class="buttons">
+      <button id="btn-sound">Test sound</button>
+      <button id="btn-full">Full screen</button>
+      <button id="btn-sample">Sample question</button>
+      <button id="btn-clear">Clear log</button>
+    </p>
+    <p id="agent"></p>
+  </section>
+
+  <section id="sample" class="screen" hidden>
+    <h2>In 1923, jockey Frank Hayes won a horse race despite being… what?</h2>
+    <ol class="answers">
+      <li>BLIND</li><li>ASLEEP</li><li>TWELVE YEARS OLD</li>
+      <li>DRUNK</li><li>DEAD</li><li>HANDCUFFED TO THE SADDLE</li>
+      <li>BAREFOOT</li><li>ON THE WRONG HORSE</li><li>A WANTED BANK ROBBER</li>
+    </ol>
+    <p class="progress">14 of 22 have voted</p>
+    <button id="btn-back">Back to checks</button>
+  </section>
+
+  <div id="flash"></div>
+  <script src="assets/js/vendor/qrcode.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <script src="assets/js/config/app-config.js"></script>
+  <script src="assets/js/utils/test-channel.js"></script>
+  <script src="assets/js/pages/tv-test-page.js"></script>
+</body>
+</html>

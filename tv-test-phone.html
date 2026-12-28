@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>QuizGame TV test: phone</title>
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/phone.css">
+</head>
+<body>
+  <main>
+    <h1>TV test</h1>
+    <p id="status">Connecting…</p>
+    <button id="ping">Send a signal to the TV</button>
+    <button id="sound">Play a sound on the TV</button>
+    <button id="sample">Show a sample question</button>
+    <button id="checks">Show the checks</button>
+    <p id="result" role="status"></p>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <script src="assets/js/config/app-config.js"></script>
+  <script src="assets/js/utils/test-channel.js"></script>
+  <script src="assets/js/pages/tv-test-phone-page.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# CLAUDE.md
+
+QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Only the TV test page exists so far (build step 1).
+
+- **Repo and site:** `ZarleyLtd/quizgame` (lowercase, public), at https://zarleyltd.github.io/quizgame/. The local folder is `Quizgame`.
+- **Never commit questions or answers**, including in migrations, tests and docs. They live only in the database. The owner plays the game, so don't show them library answers in chat either.
+- **TV pages** (`tv*.html`, `assets/css/tv.css` and the scripts they load) must work in old TV browsers: ES5 JavaScript, and no recent CSS such as `min()`, `clamp()`, `inset` or flexbox `gap`.
+- **TV test page:** `tv-test.html` and `tv-test-phone.html` talk over a Realtime broadcast channel and use no database tables. The game itself will use a `quizgame.game_pulse` table, as Scrabble does.
+- **Serve locally:** `npx serve .`. `serve.json` sets `cleanUrls: false` so that query strings survive.
