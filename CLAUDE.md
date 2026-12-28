@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Built so far: steps 1 to 3 (TV test page, core game, large groups) and the Quick quiz mode. Still to do in step 4: extending the library from 60 to 150 questions. Simulated 25-player games passed on 28 December 2026.
+QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Built so far: steps 1 to 4 (TV test page, core game, large groups, Quick quiz and a library of 150 questions). Simulated 25-player games passed on 28 December 2026.
 
 - **Repo and site:** `ZarleyLtd/quizgame` (lowercase, public), at https://zarleyltd.github.io/quizgame/. The local folder is `Quizgame`.
 - **Never commit questions or answers**, including in migrations, tests and docs. They live only in the database. The owner plays the game, so don't show them library answers in chat either.

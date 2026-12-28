@@ -1,6 +1,6 @@
 # QuizGame design
 
-Status: **agreed**, 28 December 2026. Steps 1 to 3 in section 10 are built, and the Quick quiz mode from step 4.
+Status: **agreed**, 28 December 2026. Steps 1 to 4 in section 10 are built.
 
 QuizGame is a party game for a room full of people. A TV shows an unusual question, players invent believable wrong answers on their phones, and everyone then tries to spot the true one. You score by finding the truth and by fooling other people.
 
