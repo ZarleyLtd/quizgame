@@ -1,6 +1,6 @@
 # QuizGame design
 
-Status: **agreed**, 28 December 2026. Steps 1 and 2 in section 10 are built.
+Status: **agreed**, 28 December 2026. Steps 1 to 3 in section 10 are built.
 
 QuizGame is a party game for a room full of people. A TV shows an unusual question, players invent believable wrong answers on their phones, and everyone then tries to spot the true one. You score by finding the truth and by fooling other people.
 
@@ -184,7 +184,7 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 - **Edge Function:** `quizgame-api`, deployed with `--no-verify-jwt`. It makes every change and decides what each screen may see.
 - **Schema:** `quizgame`. Migrations hold the structure only, never questions, and are applied with `apply_migration`.
 - **Database access:** changes that must happen as one step run in Postgres functions, called through the Supabase client. Scrabble opens a direct database connection for each request, which is a poor fit for 25 phones calling at once.
-- **Dashboard step:** `quizgame` must be added to the project's Exposed Schemas.
+- **Dashboard step (done):** `quizgame` is in the project's Exposed Schemas, under Integrations → Data API → Settings.
 
 | Table | Holds |
 |---|---|

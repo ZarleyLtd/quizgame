@@ -3,7 +3,6 @@
  * The rules live in ../_shared and every change runs as one step in a Postgres function.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { Client } from "https://deno.land/x/postgres@v0.19.3/mod.ts";
 import {
   cleanAnswer, isTooClose, MAX_PLAYERS, mergeSettings, normalise, shuffleTeams,
 } from "../_shared/rules.mjs";
@@ -34,24 +33,11 @@ const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPAB
   db: { schema: "quizgame" },
   auth: { persistSession: false },
 });
-let schemaExposed = true;
 
 async function db(fn: string, args: Any): Promise<Any> {
-  if (schemaExposed) {
-    const { data, error } = await supabase.rpc(fn, { p: args });
-    if (!error) return data;
-    if (error.code !== "PGRST106") throw new Error(`${fn}: ${error.message}`);
-    schemaExposed = false;
-  }
-  // Until `quizgame` is added to Exposed Schemas in the dashboard. Too few connections for a big group.
-  const client = new Client(Deno.env.get("SUPABASE_DB_URL")!);
-  await client.connect();
-  try {
-    const r = await client.queryObject<{ r: Any }>(`select quizgame.${fn}($1::jsonb) as r`, [JSON.stringify(args)]);
-    return r.rows[0]?.r ?? null;
-  } finally {
-    await client.end();
-  }
+  const { data, error } = await supabase.rpc(fn, { p: args });
+  if (error) throw new Error(`${fn}: ${error.message}`);
+  return data;
 }
 
 async function load(code: unknown) {
