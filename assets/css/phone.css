@@ -102,6 +102,8 @@ summary { padding: 0.75rem 0; color: var(--gold); cursor: pointer; }
 .option { background: var(--panel); border-color: var(--line); color: var(--text); font-size: 1.2rem; overflow-wrap: anywhere; }
 .option.picked { background: var(--gold); color: var(--bg); opacity: 1; }
 .answer .mine { margin: 1rem 0; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+.sitting { text-align: center; }
+.sitting .watch { margin: 2rem 0 1rem; }
 .result, .place { text-align: center; }
 .watch { margin: 4rem 0; font-size: 2rem; font-weight: 700; }
 .gain { margin: 1.5rem 0 0.5rem; color: var(--gold); font-size: 4rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -115,5 +117,7 @@ footer { margin-top: 4rem; color: var(--soft); font-size: 1rem; text-align: cent
 .questions { margin: 1rem 0; padding: 0; list-style: none; }
 .questions li { padding: 1rem 0; border-top: 1px solid var(--line); }
 .questions .off { opacity: 0.6; }
+.family-code { color: var(--gold); letter-spacing: 0.2rem; }
+.address { overflow-wrap: anywhere; }
 .flag { color: #ff9a9a; }
 .secret { padding: 0.5rem 1rem; border-radius: 0.75rem; background: var(--panel); }

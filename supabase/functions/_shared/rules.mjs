@@ -17,14 +17,19 @@ export const DEFAULT_SETTINGS = {
   scaleTeams: true,
   foolTeammates: false,
   categories: [], // empty = all
+  source: 'library', // or 'family': the family's own questions first. Needs a family code
+  reports: true, // players can report a problem with a question
 };
 
-const MODES = ['bluff', 'quick'];
-export const TIMING_KEYS = ['writeSecs', 'voteSecs'];
+const CHOICES = { mode: ['bluff', 'quick'], source: ['library', 'family'] };
+/** Settings that don't affect scoring, so the host can change them during a game. */
+const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
 const MIN_OPTIONS = 5;
+const MAX_OPTIONS = 9; // what fits on the TV
+const SETTER_SAMPLES = 2;
 const ALL_SHOWN_UP_TO = 8;
 const FULL_VALUE_UP_TO = 7; // people you could fool before each is worth less
 
@@ -44,7 +49,7 @@ const LIMITS = {
 export function mergeSettings(current, change, inGame = false) {
   const next = { ...DEFAULT_SETTINGS, ...current };
   for (const [key, value] of Object.entries(change || {})) {
-    if (inGame && !TIMING_KEYS.includes(key)) continue;
+    if (inGame && !ANYTIME_KEYS.includes(key)) continue;
     if (LIMITS[key]) {
       const n = Math.round(Number(value));
       const [min, max] = LIMITS[key];
@@ -52,8 +57,8 @@ export function mergeSettings(current, change, inGame = false) {
       if (key === 'teams' && n === 1) continue;
       if (key === 'shown' && (n === 1 || n === 2)) continue;
       next[key] = n;
-    } else if (key === 'mode') {
-      if (MODES.includes(value)) next[key] = value;
+    } else if (CHOICES[key]) {
+      if (CHOICES[key].includes(value)) next[key] = value;
     } else if (typeof DEFAULT_SETTINGS[key] === 'boolean') {
       next[key] = value === true;
     } else if (key === 'categories' && Array.isArray(value)) {
@@ -205,12 +210,18 @@ export function chooseShown(answers, players, settings, rng = Math.random) {
   return [...chosen.values()];
 }
 
-/** The full list to vote on, shuffled and lettered. */
-export function buildOptions(question, answers, players, settings, rng = Math.random) {
-  const lies = chooseShown(answers, players, settings, rng).map((l) => ({ ...l, kind: 'player' }));
+/**
+ * The full list to vote on, shuffled and lettered.
+ * If the person who set the question is playing, some of their sample wrong answers are always shown,
+ * because those are their only way to score on it.
+ */
+export function buildOptions(question, answers, players, settings, rng = Math.random, setterPlaying = false) {
+  const crowded = setterPlaying && !settings.teams && quota(settings, players.length).total > MAX_OPTIONS - 2;
+  const lies = chooseShown(answers, players, crowded ? { ...settings, shown: MAX_OPTIONS - 2 } : settings, rng).map((l) => ({ ...l, kind: 'player' }));
   const options = [...lies, { text: question.answer, authors: [], kind: 'truth' }];
+  const target = Math.max(MIN_OPTIONS, setterPlaying ? Math.min(MAX_OPTIONS, options.length + SETTER_SAMPLES) : 0);
   for (const sample of shuffle(question.samples || [], rng)) {
-    if (options.length >= MIN_OPTIONS) break;
+    if (options.length >= target) break;
     if (isTooClose(sample, question) || options.some((o) => similar(o.text, sample))) continue;
     options.push({ text: sample, authors: [], kind: 'sample' });
   }
@@ -230,11 +241,14 @@ export function foolValue(settings, foolable) {
 }
 
 /**
- * Scores one question.
+ * Scores one question. `setterId` is the player who set it, if any: they sit out, and get half
+ * the usual fooling points when their sample wrong answers fool people.
  * Returns { options: [option + voters + points], gains: { playerId: { truth, fool } } }.
  */
-export function scoreRound(options, votes, players, settings, isFinal) {
-  const byId = new Map(players.map((p) => [p.id, p]));
+export function scoreRound(options, votes, players, settings, isFinal, setterId = null) {
+  const voting = players.filter((p) => p.id !== setterId);
+  const byId = new Map(voting.map((p) => [p.id, p]));
+  const setter = players.find((p) => p.id === setterId);
   const times = isFinal && settings.doubleFinal ? 2 : 1;
   const gains = Object.fromEntries(players.map((p) => [p.id, { truth: 0, fool: 0 }]));
   const sameTeam = (a, b) => settings.teams > 0 && a.team === b.team;
@@ -247,10 +261,16 @@ export function scoreRound(options, votes, players, settings, isFinal) {
     if (option.kind === 'truth') {
       for (const id of voters) gains[id].truth += settings.truthPoints * times;
     }
+    if (option.kind === 'sample' && setter) {
+      const foolable = voting.filter((p) => canFool(setter, p)).length;
+      const fooled = voters.filter((id) => canFool(setter, byId.get(id))).length;
+      points[setterId] = Math.round((fooled * foolValue(settings, foolable) * times) / 2);
+      gains[setterId].fool += points[setterId];
+    }
     if (option.kind === 'player') {
       const authors = option.authors.map((id) => byId.get(id)).filter(Boolean);
       for (const author of authors) {
-        const foolable = players.filter((p) => canFool(author, p) && !option.authors.includes(p.id)).length;
+        const foolable = voting.filter((p) => canFool(author, p) && !option.authors.includes(p.id)).length;
         const fooled = voters.filter((id) => canFool(author, byId.get(id))).length;
         // Teammates who wrote the same thing share the points, so the team scores once.
         const sharing = authors.filter((a) => a.id === author.id || sameTeam(a, author)).length;

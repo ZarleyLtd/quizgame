@@ -16,6 +16,8 @@
   var chosen = null;     // the vote being sent
   var moreOpen = false;
   var menuOpen = false;
+  var familyOpen = false;
+  var claimed = '';      // the family this phone has already been matched to
 
   /* ---------- Talking to the server ---------- */
 
@@ -129,6 +131,9 @@
 
   function isQuick() { return view.settings.mode === 'quick'; }
 
+  /** This player set the question, so they take no part in it. */
+  function sittingOut() { return view.sittingOut === view.me.id; }
+
   function revealed() { return view.stage !== 'reveal' || sync.now() >= view.reveal.endsAt; }
 
   function onView(next) {
@@ -145,6 +150,7 @@
       if (view.stage === (isQuick() ? 'vote' : 'write') && navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
     }
     draw();
+    claimOwn();
   }
 
   function draw() {
@@ -157,7 +163,8 @@
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs], controls);
+    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports,
+      view.family && view.family.setters, view.me.setterId], controls);
     tick();
   }
 
@@ -168,7 +175,7 @@
     part.node.firstChild.textContent = view.paused ? 'Paused' : left === null ? '' : left + ' s';
     part.node.className = 'clock' + (left !== null && left <= 10 ? ' hurry' : '');
     // Send a half-finished answer rather than lose it.
-    if (view.stage === 'write' && left === 0 && !view.me.answer && draft.trim() && !tick.sent) {
+    if (view.stage === 'write' && left === 0 && !view.me.answer && !sittingOut() && draft.trim() && !tick.sent) {
       tick.sent = true;
       api('submit', { stage: 'write', roundNo: view.roundNo, text: draft }).then(sync.accept, function () {});
     }
@@ -195,7 +202,12 @@
       return [el('h2', '', 'Choose your team'), teams, warnTeams(),
         view.me.isHost ? button('Shuffle teams', 'quiet', function (b) { act(b, 'shuffle'); }) : null];
     });
+    // Always there, even if empty, so that it keeps its place when a family code is added.
+    section('setter', [view.family, view.me.setterId], function () {
+      return view.family && view.family.setters.length ? setterChoice('Did you send in questions?') : null;
+    });
     if (view.me.isHost) {
+      section('family', [view.family, s.source], familyForm);
       section('settings', [s, view.categories], settingsForm);
       section('even', [view.evenCounts, s.questions], function () {
         var counts = view.evenCounts || [];
@@ -206,6 +218,66 @@
     } else {
       section('wait', 0, function () { return el('p', 'hint', 'Waiting for the host to start.'); });
     }
+  }
+
+  /* ---------- Family questions ---------- */
+
+  /** Which of the family's questions are this player's, so that they sit those out. */
+  function setterChoice(label) {
+    var select = el('select', '', el('option', '', 'No'), view.family.setters.map(function (s) {
+      var o = el('option', '', s.name + (s.takenBy ? ' (taken)' : ''));
+      o.value = s.id;
+      o.disabled = !!s.takenBy;
+      o.selected = s.id === view.me.setterId;
+      return o;
+    }));
+    select.options[0].value = '';
+    select.onchange = function () { act(select, 'claim', { setterId: select.value }); };
+    return [el('label', 'row', el('span', '', label), select),
+      view.me.setterId ? el('p', 'hint', 'You sit out your own questions, but score when your wrong answers fool people.') : null];
+  }
+
+  /** If questions were sent in from this phone, no need to ask. */
+  function claimOwn() {
+    if (!view.family || view.me.setterId || view.stage !== 'lobby' || claimed === view.family.id) return;
+    var id = (Dom.store('setters') || {})[view.family.id];
+    if (!view.family.setters.some(function (s) { return s.id === id && !s.takenBy; })) return;
+    claimed = view.family.id;
+    act(null, 'claim', { setterId: id });
+  }
+
+  function familyForm() {
+    var f = view.family;
+    if (f) {
+      return [el('h2', '', f.name + ' questions'),
+        el('p', 'hint', f.left ? Dom.plural(f.left, 'question') + ' not played yet. The library fills in when they run out.' : 'You have played them all, so new ones are needed.'),
+        choice('source', 'Questions to use', [['family', 'Ours first'], ['library', 'Library only']]),
+        button('Stop using this family code', 'link', function (b) {
+          Dom.store('family_code', null);
+          act(b, 'family', { familyCode: '' });
+        })];
+    }
+    var input = el('input', 'code');
+    input.id = 'family-code';
+    input.maxLength = 6;
+    input.autocomplete = 'off';
+    input.value = Dom.store('family_code') || '';
+    var label = el('label', '', 'Family code');
+    label.htmlFor = 'family-code';
+    var use = el('button', 'quiet', 'Use these questions');
+    var form = el('form', '', label, input, use);
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var typed = input.value.trim();
+      if (!typed) return BriefMessage.show('Type the code first', use, { durationMs: 1800 });
+      act(use, 'family', { familyCode: typed }).then(function (next) {
+        if (next && next.family) Dom.store('family_code', typed.toUpperCase());
+      });
+    };
+    var box = el('details', '', el('summary', '', 'Use your family\'s own questions'), form);
+    box.open = familyOpen;
+    box.ontoggle = function () { familyOpen = box.open; };
+    return box;
   }
 
   function warnTeams() {
@@ -246,6 +318,8 @@
     box.onchange = function () { change(box, key, box.checked); };
     return el('label', 'row', el('span', '', label), box);
   }
+
+  function reportsToggle() { return toggle('reports', 'Players can report a problem with a question'); }
 
   function change(node, key, value) {
     var settings = {};
@@ -292,9 +366,12 @@
       bluff && choice('shown', 'Fake answers shown', [[0, 'Automatic']].concat(range(3, 8))),
       toggle('scaleTeams', 'Scale up short-handed teams'),
       bluff && toggle('foolTeammates', 'Points for fooling a teammate'),
+      reportsToggle(),
       categories(),
       button('Reset to defaults', 'quiet', function (b) {
-        act(b, 'settings', { settings: DEFAULTS }).then(function (next) { if (next) Dom.store('settings', null); });
+        var defaults = JSON.parse(JSON.stringify(DEFAULTS));
+        if (view.family) defaults.source = 'family';
+        act(b, 'settings', { settings: defaults }).then(function (next) { if (next) Dom.store('settings', null); });
       }));
     more.open = moreOpen;
     more.ontoggle = function () { moreOpen = more.open; };
@@ -309,7 +386,8 @@
   // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
   var DEFAULTS = {
     mode: 'bluff', teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
-    writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: []
+    writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
+    source: 'library', reports: true
   };
 
   /** Brings back the host's settings from last time, once per room. */
@@ -317,6 +395,7 @@
     var last = Dom.store('settings');
     if (!last || !first.me.isHost || first.stage !== 'lobby' || first.gameNo !== 1 || Dom.store('restored') === code) return;
     Dom.store('restored', code);
+    delete last.source; // decided by whether this room has a family code
     var known = first.categories.map(function (c) { return c.name; });
     last.categories = (last.categories || []).filter(function (c) { return known.indexOf(c) >= 0; });
     act(null, 'settings', { settings: last });
@@ -324,12 +403,21 @@
 
   function question() {
     section('question', 0, function () {
-      return [el('p', 'hint', 'Question ' + view.roundNo + ' of ' + view.settings.questions), el('h2', '', view.question.text)];
+      return [el('p', 'hint', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
+        (view.question.setBy ? ', set by ' + view.question.setBy : '')), el('h2', '', view.question.text)];
+    });
+  }
+
+  function sitOut() {
+    section('sitting', 0, function () {
+      return [el('p', 'watch', 'This one\'s yours'),
+        el('p', 'hint', 'You set this question, so sit back and keep a straight face. You score when your wrong answers fool people.')];
     });
   }
 
   function write() {
     question();
+    if (sittingOut()) return sitOut();
     section('answer', view.me.answer, function () {
       if (view.me.answer) return [el('p', 'mine', view.me.answer), el('p', 'hint', 'Saved. Waiting for the others.')];
       var input = el('textarea');
@@ -353,6 +441,7 @@
 
   function vote() {
     question();
+    if (sittingOut()) return sitOut();
     section('options', [view.me.vote, chosen, view.options], function () {
       var pick = view.me.vote || chosen;
       return [el('p', 'hint', pick ? (isQuick() ? 'Answer' : 'Vote') + ' saved. Waiting for the others.' : isQuick() ? 'Choose the right answer' : 'Which one is true?'),
@@ -372,7 +461,7 @@
   }
 
   function reveal(shown) {
-    section('result', shown, function () {
+    section('result', [shown, view.settings.reports], function () {
       if (!shown) return el('p', 'watch', 'Watch the TV');
       return result();
     });
@@ -384,12 +473,19 @@
     var mine = view.reveal.options.filter(function (o) { return o.authors.indexOf(view.me.id) >= 0; })[0];
     var truth = view.reveal.options.filter(function (o) { return o.kind === 'truth'; })[0];
     var lines = [];
+    if (view.reveal.setter === view.me.id) return setterResult(total);
     if (isQuick()) return quickResult(truth);
     if (g.truth) lines.push('You found the truth: ' + number(g.truth));
     if (g.fool) lines.push('Your answer fooled ' + Dom.plural(mine.voters.length, 'person', 'people') + ': ' + number(g.fool));
     if (!total) lines.push(mine ? 'No points this time' : view.me.answer ? 'Your answer wasn\'t chosen this time' : 'No points this time');
     return [el('p', 'gain', total ? '+' + number(total) : '0'), lines.map(function (l) { return el('p', '', l); }),
       el('p', 'hint', 'The truth: ' + truth.text), report()];
+  }
+
+  function setterResult(total) {
+    var fooled = view.reveal.options.reduce(function (n, o) { return n + (o.kind === 'sample' ? o.voters.length : 0); }, 0);
+    return [el('p', 'gain', total ? '+' + number(total) : '0'),
+      el('p', '', fooled ? 'Your wrong answers fooled ' + Dom.plural(fooled, 'person', 'people') : 'Your wrong answers fooled nobody this time')];
   }
 
   function quickResult(truth) {
@@ -402,6 +498,7 @@
   }
 
   function report() {
+    if (!view.settings.reports) return null;
     return button('Report a problem with this question', 'link', function (b) {
       ask('Report this question as wrong or poor? It won\'t be used again until it has been checked.', 'Report it').then(function (yes) {
         if (!yes) return;
@@ -461,6 +558,10 @@
         ask('Skip this question? Nobody will score.', 'Skip it').then(function (yes) { if (yes) act(b, 'skip', at); });
       }));
       items.push(el('div', '', timings()));
+    }
+    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', reportsToggle()));
+    if (stage !== 'lobby' && stage !== 'final' && view.family && view.family.setters.length) {
+      items.push(el('div', '', setterChoice('Your family questions')));
     }
     if (host && stage === 'final') items.push(another('quiet'));
     if (host && stage !== 'final' && view.players.length > 1) {

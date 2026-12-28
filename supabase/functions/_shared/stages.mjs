@@ -1,6 +1,6 @@
 /**
  * QuizGame stages and views. Pure functions over a snapshot from quizgame.load_game:
- * { game, players, round, question, answers, votes, categories }.
+ * { game, players, round, question, answers, votes, categories, family }.
  * Stages: lobby → (write → vote → reveal → scores) × questions → final. Quick quiz has no write stage.
  */
 import {
@@ -23,6 +23,12 @@ export function present(snap) {
   return snap.players.filter((p) => !p.left_at);
 }
 
+/** The player who set this question, if they are here. They sit it out. */
+export function setterOf(snap, question = snap.question) {
+  if (!question?.setter_id) return null;
+  return present(snap).find((p) => p.setter_id === question.setter_id)?.id ?? null;
+}
+
 function timed(secs, now) {
   return { deadline: secs ? iso(now + secs * 1000) : null, paused: false, left_ms: null };
 }
@@ -34,7 +40,8 @@ function seen(snap) {
 
 export function progress(snap) {
   const done = new Set((snap.game.stage === 'write' ? snap.answers : snap.votes).map((r) => r.player_id));
-  const players = present(snap);
+  const setter = setterOf(snap);
+  const players = present(snap).filter((p) => p.id !== setter);
   return { done: players.filter((p) => done.has(p.id)).map((p) => p.id), expected: players.length };
 }
 
@@ -73,7 +80,7 @@ export function openQuestion(snap, question, now, rng = Math.random) {
     },
     new_round: {
       question_id: question.id,
-      ...(quick ? { options: buildOptions(question, [], [], settings, rng) } : {}),
+      ...(quick ? { options: buildOptions(question, [], [], settings, rng, !!setterOf(snap, question)) } : {}),
     },
     players: first && settings.teams ? fillTeams(present(snap), settings.teams) : [],
   };
@@ -82,7 +89,9 @@ export function openQuestion(snap, question, now, rng = Math.random) {
 /** write → vote */
 export function closeWriting(snap, now, rng = Math.random) {
   const settings = settingsOf(snap);
-  const options = buildOptions(snap.question, snap.answers, present(snap), settings, rng);
+  const setter = setterOf(snap);
+  const answers = snap.answers.filter((a) => a.player_id !== setter);
+  const options = buildOptions(snap.question, answers, present(snap), settings, rng, !!setter);
   const shownIds = new Set(options.flatMap((o) => o.authors));
   return {
     seen: seen(snap),
@@ -97,7 +106,8 @@ export function closeVoting(snap, now) {
   const settings = settingsOf(snap);
   const players = present(snap);
   const isFinal = snap.game.round_no >= settings.questions;
-  const { options, gains } = scoreRound(snap.round.options, snap.votes, players, settings, isFinal);
+  const setter = setterOf(snap);
+  const { options, gains } = scoreRound(snap.round.options, snap.votes, players, settings, isFinal, setter);
   const quick = settings.mode === 'quick';
   // Quick quiz shows everything at once instead of one wrong answer at a time.
   const steps = quick ? [] : options.filter((o) => o.kind !== 'truth' && o.voters.length)
@@ -108,10 +118,11 @@ export function closeVoting(snap, now) {
       stage: 'reveal', stage_at: iso(now), deadline: null, paused: false, left_ms: null,
       reveal_ends_at: iso(now + REVEAL_LEAD_MS + steps.length * REVEAL_STEP_MS + (quick ? QUICK_REVEAL_MS : REVEAL_TRUTH_MS)),
     },
-    round: { options, result: { steps, gains } },
+    round: { options, result: { steps, gains, setter } },
     players: players.map((p) => ({
       id: p.id,
-      turns: p.turns + 1,
+      // Sitting out isn't a turn, so a team isn't penalised when one of its members set the question.
+      turns: p.turns + (p.id === setter ? 0 : 1),
       truth_score: p.truth_score + gains[p.id].truth,
       fool_score: p.fool_score + gains[p.id].fool,
     })),
@@ -167,10 +178,14 @@ function common(snap, now) {
     }))),
     teams: ranked(teamScores(snap.players, settings)),
   };
+  if (snap.family) view.family = { id: snap.family.id, name: snap.family.name, left: snap.family.left, setters: snap.family.setters };
   if (question && game.stage !== 'lobby' && game.stage !== 'final') {
-    view.question = { text: question.text, category: question.category };
+    view.question = { text: question.text, category: question.category, setBy: question.setter_name || null };
   }
-  if (game.stage === 'write' || game.stage === 'vote') view.progress = progress(snap);
+  if (game.stage === 'write' || game.stage === 'vote') {
+    view.progress = progress(snap);
+    view.sittingOut = setterOf(snap);
+  }
   if (game.stage === 'reveal' || game.stage === 'scores') {
     view.reveal = {
       endsAt: Date.parse(game.reveal_ends_at),
@@ -179,6 +194,7 @@ function common(snap, now) {
       steps: round.result.steps,
       options: round.options,
       fact: question.fact,
+      setter: round.result.setter || null,
     };
     const everyone = Object.fromEntries(snap.players.map((p) => [p.id, p.name]));
     view.names = everyone;
@@ -200,9 +216,9 @@ export function playerView(snap, player, now) {
   view.me = {
     id: player.id, name: player.name, team: view.settings.teams ? player.team : null,
     isHost: player.id === snap.game.host_id, score: player.truth_score + player.fool_score,
-    answer: mine ? mine.text : null, vote: vote ? vote.option_key : null,
+    answer: mine ? mine.text : null, vote: vote ? vote.option_key : null, setterId: player.setter_id || null,
   };
-  if (stage === 'vote') {
+  if (stage === 'vote' && view.sittingOut !== player.id) {
     const own = snap.round.options.find((o) => o.authors.includes(player.id));
     view.me.shown = !!own;
     view.options = snap.round.options.filter((o) => o !== own).map(({ key, text }) => ({ key, text }));
@@ -210,6 +226,12 @@ export function playerView(snap, player, now) {
   if (stage === 'reveal' || stage === 'scores') {
     view.me.gain = snap.round.result.gains[player.id] || { truth: 0, fool: 0 };
     view.me.shown = snap.round.options.some((o) => o.authors.includes(player.id));
+  }
+  if (view.family) {
+    // Who has already said which questions are theirs, so that two people can't choose the same name.
+    view.family.setters = snap.family.setters.map((s) => ({
+      ...s, takenBy: present(snap).find((p) => p.setter_id === s.id && p.id !== player.id)?.name || null,
+    }));
   }
   if (stage === 'lobby' && view.me.isHost) {
     view.categories = snap.categories || [];

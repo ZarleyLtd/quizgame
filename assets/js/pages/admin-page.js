@@ -56,17 +56,23 @@
     }, problem(null));
   }
 
+  /** Family questions appear only when chosen, so that nobody reads them by accident before a game. */
   function matches(q) {
     if (filter === 'flagged') return q.flags.length;
+    if (filter.indexOf('family:') === 0) return q.family_id === filter.slice(7);
+    if (q.family_id) return false;
     if (filter === 'off') return !q.active;
     return filter === 'all' || q.category === filter;
   }
 
   function draw() {
-    var cats = questions.map(function (q) { return q.category; }).filter(function (c, i, all) { return all.indexOf(c) === i; });
+    var library = questions.filter(function (q) { return !q.family_id; });
+    var cats = library.map(function (q) { return q.category; }).filter(function (c, i, all) { return all.indexOf(c) === i; });
     var flagged = questions.filter(function (q) { return q.flags.length; }).length;
-    var select = el('select', '', [['all', 'All ' + questions.length], ['flagged', 'Reported (' + flagged + ')'], ['off', 'Switched off']]
-      .concat(cats.map(function (c) { return [c, c]; })).map(function (o) {
+    var families = {};
+    questions.forEach(function (q) { if (q.family_id) families['family:' + q.family_id] = 'Family: ' + q.family; });
+    var select = el('select', '', [['all', 'Library: all ' + library.length], ['flagged', 'Reported (' + flagged + ')'], ['off', 'Switched off']]
+      .concat(cats.map(function (c) { return [c, c]; }), Object.keys(families).map(function (k) { return [k, families[k]]; })).map(function (o) {
         var node = el('option', '', o[1]);
         node.value = o[0];
         node.selected = o[0] === filter;
@@ -76,7 +82,7 @@
     select.onchange = function () { filter = select.value; draw(); };
     Dom.clear(root);
     [el('h1', '', 'Questions'), el('p', 'hint', 'Answers stay hidden until you tap Show, so that you can still play.'), select,
-      el('div', 'tools', button('Add a question', 'quiet', function () { edit({ accepted: [], samples: [], category: 'General' }); }),
+      el('div', 'tools', button('Families', 'quiet', showFamilies), button('Add a question', 'quiet', function () { edit({ accepted: [], samples: [], category: 'General' }); }),
         button('Download a backup', 'quiet', backup), restore(), button('Change password', 'quiet', password)),
       el('ul', 'questions', questions.filter(matches).map(item))
     ].forEach(function (n) { root.appendChild(n); });
@@ -85,7 +91,7 @@
   function item(q) {
     var shown = open[q.id];
     return el('li', q.active ? '' : 'off',
-      el('p', 'hint', q.category + ' · used ' + Dom.plural(q.times_used, 'time') + (q.active ? '' : ' · switched off')),
+      el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category) + ' · used ' + Dom.plural(q.times_used, 'time') + (q.active ? '' : ' · switched off')),
       el('p', '', q.text),
       q.flags.length ? el('p', 'flag', 'Reported: ' + q.flags.join(', ')) : null,
       shown ? el('div', 'secret', el('p', '', 'Answer: ', el('strong', '', q.answer)), el('p', '', 'Samples: ' + q.samples.join(', ')),
@@ -142,6 +148,59 @@
     root.appendChild(el('h1', '', q.id ? 'Edit question' : 'New question'));
     root.appendChild(form);
     window.scrollTo(0, 0);
+  }
+
+  /* ---------- Families ---------- */
+
+  function showFamilies(anchor) { api('families').then(drawFamilies, problem(anchor)); }
+
+  function linkFor(f) { return location.href.replace(/[^\/]*([?#].*)?$/, '') + 'submit.html?family=' + f.key; }
+
+  function share(f, anchor) {
+    var message = { title: 'QuizGame', text: 'Send in your questions for the ' + f.name + ' quiz:', url: linkFor(f) };
+    if (navigator.share) return navigator.share(message).catch(function () {}); // closing the share sheet is not an error
+    navigator.clipboard.writeText(message.text + ' ' + message.url).then(function () {
+      BriefMessage.show('Link copied', anchor, { durationMs: 1500 });
+    }, function () { BriefMessage.show('Couldn\'t copy it. Select the link above', anchor, { durationMs: 2500, multiline: true }); });
+  }
+
+  function drawFamilies(r) {
+    var input = el('input');
+    input.id = 'family-name';
+    input.maxLength = 30;
+    input.autocomplete = 'off';
+    var label = el('label', '', 'New family or group, for example Murphy');
+    label.htmlFor = 'family-name';
+    var add = el('button', 'quiet', 'Add it');
+    var form = el('form', '', label, input, add);
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var name = input.value.replace(/\s+/g, ' ').trim();
+      if (!name) return BriefMessage.show('Type a name first', add, { durationMs: 1800 });
+      api('family_add', { name: name }).then(drawFamilies, problem(add));
+    };
+    Dom.clear(root);
+    Dom.add(root, [el('h1', '', 'Families'),
+      el('p', 'hint', 'Send people the link so that they can send in questions. The host types the code in the lobby to use them.'),
+      el('ul', 'questions', r.families.map(family)), form, button('Back to questions', 'quiet', load)]);
+    window.scrollTo(0, 0);
+  }
+
+  function family(f) {
+    return el('li', '', el('h2', '', f.name), el('p', '', 'Family code: ', el('strong', 'family-code', f.code)),
+      el('p', 'hint address', linkFor(f)),
+      el('div', 'tools', button('Share the link', 'quiet', function (b) { share(f, b); }),
+        button('Replace the link', 'quiet', function (b) {
+          ConfirmDialog.show({ message: 'Make a new link? The old one will stop working for anyone who hasn\'t used it yet.', confirmLabel: 'Replace it', danger: true })
+            .then(function (yes) { if (yes) api('family_link', { id: f.id }).then(drawFamilies, problem(b)); });
+        })),
+      f.setters.length ? f.setters.map(function (s) {
+        return el('div', 'row', el('span', '', s.name + ': ' + Dom.plural(s.count, 'question')),
+          s.waiting ? el('span', 'hint', 'Can sign in again') : el('span', 'tools', button('Let back in', 'quiet', function (b) {
+            ConfirmDialog.show({ message: 'Use this if ' + s.name + ' has lost access. The next person to open the link and type that name will see their questions.', confirmLabel: 'Let them in' })
+              .then(function (yes) { if (yes) api('setter_reset', { id: s.id }).then(drawFamilies, problem(b)); });
+          })));
+      }) : el('p', 'hint', 'Nobody has sent anything in yet.'));
   }
 
   function backup() {

@@ -8,8 +8,9 @@ import {
 } from "../_shared/rules.mjs";
 import {
   closeVoting, closeWriting, isDue, openQuestion, pausePatch, playAgain, playerView, present, resumePatch,
-  settingsOf, startProblem, toStage, tvView,
+  setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
+import { checkQuestion } from "../_shared/submissions.mjs";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -70,7 +71,8 @@ function closeStage(s: Any) {
 
 async function nextQuestion(s: Any) {
   if (s.game.stage !== "lobby" && s.game.round_no >= settingsOf(s).questions) return toStage("final", Date.now());
-  const question = await db("pick_question", { game_id: s.game.id, categories: settingsOf(s).categories });
+  const { categories, source } = settingsOf(s);
+  const question = await db("pick_question", { game_id: s.game.id, categories, source });
   if (question) return openQuestion(s, question, Date.now());
   if (s.game.stage === "lobby") throw new UserError("There are no unused questions in those categories");
   return toStage("final", Date.now());
@@ -93,6 +95,19 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
     const patch: Any = { game: { settings } };
     if (settings.teams && settings.teams !== s.game.settings.teams) patch.players = shuffleTeams(present(s), settings.teams);
     return patch;
+  },
+  /** Uses a family's questions, or stops using them if the code is empty. */
+  async family(s, b) {
+    if (s.game.stage !== "lobby") return null;
+    const code = String(b.familyCode || "").replace(/[^a-z]/gi, "");
+    const family = code ? await db("find_family", { code }) : null;
+    if (code && !family) throw new UserError("That family code isn't right");
+    const id = family?.id ?? null;
+    if (id === s.game.family_id) return null;
+    return {
+      game: { family_id: id, settings: mergeSettings(s.game.settings, { source: id ? "family" : "library" }) },
+      players: s.players.map((p: Any) => ({ id: p.id, setter_id: null })),
+    };
   },
   shuffle(s) {
     return s.game.stage === "lobby" && settingsOf(s).teams
@@ -147,6 +162,17 @@ const ANYONE: Record<string, (s: Any, b: Any, me: Any) => Any> = {
     if (s.game.stage !== "lobby" || !(team >= 1 && team <= settingsOf(s).teams)) return null;
     return { players: [{ id: me.id, team }] };
   },
+  /** Says which of the family's questions this player sent in, or none. */
+  claim(s, b, me) {
+    const id = b.setterId || null;
+    if (id === (me.setter_id || null)) return null;
+    if (id) {
+      if (!s.family?.setters.some((x: Any) => x.id === id)) return null;
+      const other = present(s).find((p: Any) => p.setter_id === id);
+      if (other) throw new UserError(other.name + " has already chosen that name");
+    }
+    return { players: [{ id: me.id, setter_id: id }] };
+  },
   takeHost: (_s, _b, me) => ({ game: { host_id: me.id } }),
   leave: (s, _b, me) => leaving(s, me.id),
 };
@@ -154,6 +180,7 @@ const ANYONE: Record<string, (s: Any, b: Any, me: Any) => Any> = {
 async function submit(snap: Any, me: Any, body: Any) {
   const { stage } = snap.game;
   if (stage !== body.stage || snap.game.round_no !== body.roundNo) throw new UserError("Too late, time is up", "TOO_LATE");
+  if (setterOf(snap) === me.id) throw new UserError("You set this question, so you sit it out");
   const row: Any = { game_id: snap.game.id, round_id: snap.game.round_id, player_id: me.id, stage };
   if (stage === "write") {
     row.text = cleanAnswer(body.text);
@@ -173,6 +200,7 @@ async function handle(body: Any): Promise<Any> {
   if (action === "createRoom") return db("create_room", {});
   if (action === "adminLogin") return adminResult(await db("admin_login", { password: String(body.password || "") }));
   if (action === "admin") return adminResult(await db("admin", body));
+  if (action === "setter") return setter(body);
   if (action === "tv") return tvView(await settle(await load(body.code)), Date.now());
 
   if (action === "join") {
@@ -191,7 +219,7 @@ async function handle(body: Any): Promise<Any> {
     await submit(snap, me, body);
     snap = await load(body.code);
   } else if (action === "flag") {
-    if (snap.question && ["reveal", "scores"].includes(snap.game.stage)) {
+    if (snap.question && settingsOf(snap).reports && ["reveal", "scores"].includes(snap.game.stage)) {
       await db("flag_question", { question_id: snap.question.id, reason: String(body.reason || "") });
     }
   } else if (HOST[action]) {
@@ -207,6 +235,33 @@ async function handle(body: Any): Promise<Any> {
   }
   snap = await settle(snap);
   return playerView(snap, who(snap, body.token), Date.now());
+}
+
+const SETTER_ERRORS: Record<string, string> = {
+  NO_FAMILY: "This link doesn't work. Ask for a new one",
+  NAME_TAKEN: "Someone has already used that name",
+  NOT_SETTER: "Please enter your name again",
+  FULL: "Too many people have used this link",
+  DUPLICATE: "That question has already been sent in",
+  TOO_MANY: "You have sent in as many questions as we can take",
+};
+
+/** The page for sending in family questions. */
+async function setter(body: Any) {
+  const args: Any = { op: String(body.op || ""), key: String(body.key || ""), token: String(body.token || "") };
+  if (args.op === "join") {
+    args.name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 16);
+    if (!args.name) throw new UserError("Type your name first");
+  }
+  if (args.op === "remove") args.id = String(body.id || "");
+  if (args.op === "save") {
+    const { question, problem } = checkQuestion(body.question);
+    if (problem) throw new UserError(problem);
+    args.question = question;
+  }
+  const result = await db("setter", args);
+  if (result.error) throw new UserError(SETTER_ERRORS[result.error] || result.error, result.error);
+  return result;
 }
 
 function adminResult(result: Any) {

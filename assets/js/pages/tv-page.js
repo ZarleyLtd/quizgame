@@ -51,7 +51,8 @@
   function header(withClock) {
     clockNode = withClock ? el('span', 'clock') : null;
     return el('div', 'bar',
-      el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions),
+      el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
+        (view.question && view.question.setBy ? ', set by ' + view.question.setBy : '')),
       isLast() && view.settings.doubleFinal ? el('span', 'double', 'Double points') : null,
       el('span', 'room', 'Room ' + view.code),
       clockNode);
@@ -62,6 +63,7 @@
   function rules() {
     var s = view.settings;
     var parts = [isQuick() ? 'Quick quiz' : 'Bluff', Dom.plural(s.questions, 'question')];
+    if (view.family && s.source === 'family') parts.push(view.family.name + ' questions');
     parts.push(s.teams ? s.teams + ' teams' : 'everyone for themselves');
     parts.push(number(s.truthPoints) + (isQuick() ? ' for a correct answer' : ' for the truth'));
     if (!isQuick()) parts.push((s.scaleFooling && view.players.length > 8 ? 'up to ' : '') + number(s.foolPoints) + ' for each person you fool');
@@ -105,7 +107,7 @@
       el('div', 'middle',
         el('h2', 'question', view.question.text),
         el('p', 'lead', 'Make up an answer that sounds true')),
-      el('div', 'chips small', view.players.map(function (p) {
+      el('div', 'chips small', view.players.filter(function (p) { return p.id !== view.sittingOut; }).map(function (p) {
         return chip(p, done.indexOf(p.id) >= 0 ? ' done' : ' waiting');
       }))
     ];
@@ -127,7 +129,11 @@
   }
 
   function byline(option) {
-    if (option.kind === 'sample') return 'It was one of ours!';
+    if (option.kind === 'sample') {
+      if (!view.question.setBy) return 'It was one of ours!';
+      var won = option.points[view.reveal.setter];
+      return 'Planted by ' + view.question.setBy + (won ? '  +' + number(won) : '');
+    }
     var points = option.authors.map(function (id) { return option.points[id]; });
     return 'Written by ' + nameList(option.authors) + (points[0] ? '  +' + number(points[0]) : '');
   }

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Built so far: steps 1 to 4 (TV test page, core game, large groups, Quick quiz and a library of 150 questions). Simulated 25-player games passed on 28 December 2026.
+QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Built so far: steps 1 to 5 (TV test page, core game, large groups, Quick quiz, a library of 150 questions, and family questions). Simulated 25-player games passed on 28 December 2026.
 
 - **Repo and site:** `ZarleyLtd/quizgame` (lowercase, public), at https://zarleyltd.github.io/quizgame/. The local folder is `Quizgame`.
 - **Never commit questions or answers**, including in migrations, tests and docs. They live only in the database. The owner plays the game, so don't show them library answers in chat either.
@@ -12,6 +12,7 @@ QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is
 ## How it works
 
 - **Rules** are pure functions in `supabase/functions/_shared/`: `rules.mjs` (answers, rotation, scoring, teams) and `stages.mjs` (stage changes, and what each screen may see). Change them there and run `npm test`.
+- **Family questions:** `submit.html` saves through the `setter` action. They live in `questions` with a `family_id`, and `quizgame.playable()` must always leave them out of the library. `setterOf()` in `stages.mjs` says who sits a question out.
 - **API:** `supabase/functions/quizgame-api/index.ts`. It loads a snapshot, works out a patch and applies it with `quizgame.commit_game`, which refuses if anything changed meanwhile. Deploy with `supabase functions deploy quizgame-api --no-verify-jwt --use-api --project-ref yzyipxvlsoxfphwobfkb`.
 - **Database:** schema `quizgame`. Every function takes and returns jsonb, and only the service role may call them. Follow the `jp-shared-supabase` skill for changes.
 - **Exposed Schemas:** `quizgame` is in the project's list, because the API uses the Data API rather than a direct connection per call. The `anon` role has no rights on the schema; never grant it any.

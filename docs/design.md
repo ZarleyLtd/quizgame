@@ -1,6 +1,6 @@
 # QuizGame design
 
-Status: **agreed**, 28 December 2026. Steps 1 to 4 in section 10 are built.
+Status: **agreed**, 28 December 2026. Steps 1 to 5 in section 10 are built.
 
 QuizGame is a party game for a room full of people. A TV shows an unusual question, players invent believable wrong answers on their phones, and everyone then tries to spot the true one. You score by finding the truth and by fooling other people.
 
@@ -40,10 +40,11 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 | Wrong answers shown | Automatic (section 2) | Automatic, or 3 to 8 in total |
 | Scale up short-handed teams | On | On or off |
 | Points for fooling a teammate | Off | On or off |
+| Players can report a problem with a question | On | On or off |
 | Question categories | All | Any selection |
 
 - **Remembered:** the host's phone keeps the last settings used, with a "Reset to defaults" button.
-- **Fixed during a game:** only the timings can change once a game has started, so that every question is scored the same way.
+- **Fixed during a game:** once a game has started, only the timings and problem reports can change, so that every question is scored the same way.
 - **Shown to everyone:** the TV lobby lists the main rules in use.
 - **Team play:** the number of wrong answers shown is rounded so that every team has the same number.
 
@@ -51,7 +52,7 @@ The rest of this document describes the default settings.
 
 ## 2. Game modes
 
-All three modes use the same game with different settings.
+The host chooses Bluff or Quick quiz. Entering a family code adds a choice of questions, "Ours first" or "Library only", which works with both. Family bluff is therefore Bluff with "Ours first".
 
 | Mode | Questions from | Write stage? |
 |---|---|---|
@@ -63,7 +64,7 @@ All three modes use the same game with different settings.
 
 - Each question goes straight to choosing an answer, with the usual time to vote. The true answer is mixed with up to 4 of the question's samples.
 - The TV then shows all the answers at once, with the true one highlighted and the names of who chose each.
-- Only the points for the truth apply, including the double final question and the scaling for short-handed teams. The settings about writing and fooling are hidden.
+- Only the points for the truth apply (plus the setter's points on a family question), including the double final question and the scaling for short-handed teams. The settings about writing and fooling are hidden.
 
 ### Whose wrong answers are shown
 
@@ -148,9 +149,12 @@ Each question has:
 ### Family questions
 
 - Each family has a **family code**. Entering it in the lobby makes that family's questions available and avoids questions the family has already played.
-- Each family also has a private link for sending in questions beforehand. People see only the questions they sent themselves.
-- When a family code is entered, players who sent in questions pick their name from a list. This tells the game which questions are theirs.
-- **Setters sit out their own questions.** They don't write or vote, but they score when their sample wrong answers fool people.
+- Each family also has a private link for sending in questions beforehand. People see only the questions they sent themselves. The owner sets up families on the admin page, where family questions stay out of sight unless chosen.
+- A person's questions belong to the phone they used. If they lose access, the owner can let them back in from the admin page.
+- Unplayed family questions come first, sharing turns between the people who set them. The library fills in after that.
+- When a family code is entered, players who sent in questions pick their name from a list, unless they are using the same phone, which is recognised. This tells the game which questions are theirs.
+- **Setters sit out their own questions.** They don't write or vote, but they score when their sample wrong answers fool people. At least one of those answers is always shown when the setter is playing, and normally two. (The exception is a host who sets 7 or 8 answers to be shown in a team game.)
+- **Teams:** a question that someone sits out doesn't count as one of their turns, so their team isn't penalised.
 
 ## 6. The TV screen
 
