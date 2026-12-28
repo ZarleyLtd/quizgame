@@ -5,7 +5,7 @@ import * as S from '../supabase/functions/_shared/stages.mjs';
 
 const settings = (x = {}) => ({ ...R.DEFAULT_SETTINGS, ...x });
 const people = (n, team = () => null) => Array.from({ length: n }, (_, i) => ({
-  id: 'p' + i, name: 'P' + i, team: team(i), shown: 0, turns: 0, truth_score: 0, fool_score: 0, left_at: null,
+  id: 'p' + i, name: 'P' + i, team: team(i), shown: 0, turns: 0, truth_score: 0, fool_score: 0, connected: i === 0, left_at: null,
 }));
 // Made-up question: real ones never go in this repo.
 const Q = { id: 'q', text: 'Test question?', answer: 'Purple Teapot', accepted: ['Violet teapot'], samples: ['Red kettle', 'Green mug', 'Blue spoon', 'Old boot'], category: 'Test', fact: 'Secret fact' };

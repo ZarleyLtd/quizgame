@@ -23,6 +23,18 @@ export function present(snap) {
   return snap.players.filter((p) => !p.left_at);
 }
 
+/** The player running the game, if they are here and still connected to an account. Nobody else can host. */
+export function hostOf(snap) {
+  return present(snap).find((p) => p.id === snap.game.host_id && p.connected)?.id ?? null;
+}
+
+/** Marks a player as gone. If they were the host, another connected player takes over, if there is one. */
+export function leaving(snap, id, now) {
+  const patch = { players: [{ id, left_at: iso(now) }] };
+  if (hostOf(snap) === id) patch.game = { host_id: present(snap).find((p) => p.id !== id && p.connected)?.id ?? null };
+  return patch;
+}
+
 /** The player who set this question, if they are here. They sit it out. */
 export function setterOf(snap, question = snap.question) {
   if (!question?.setter_id) return null;
@@ -161,6 +173,7 @@ function ranked(list) {
 function common(snap, now) {
   const { game, question, round } = snap;
   const settings = settingsOf(snap);
+  const host = hostOf(snap);
   const view = {
     now,
     version: game.version,
@@ -173,7 +186,7 @@ function common(snap, now) {
     stageAt: Date.parse(game.stage_at),
     settings,
     players: ranked(present(snap).map((p) => ({
-      id: p.id, name: p.name, team: settings.teams ? p.team : null, isHost: p.id === game.host_id,
+      id: p.id, name: p.name, team: settings.teams ? p.team : null, isHost: p.id === host,
       score: p.truth_score + p.fool_score,
     }))),
     teams: ranked(teamScores(snap.players, settings)),
@@ -215,7 +228,7 @@ export function playerView(snap, player, now) {
   const vote = snap.votes.find((v) => v.player_id === player.id);
   view.me = {
     id: player.id, name: player.name, team: view.settings.teams ? player.team : null,
-    isHost: player.id === snap.game.host_id, score: player.truth_score + player.fool_score,
+    isHost: player.id === hostOf(snap), score: player.truth_score + player.fool_score,
     answer: mine ? mine.text : null, vote: vote ? vote.option_key : null, setterId: player.setter_id || null,
   };
   if (stage === 'vote' && view.sittingOut !== player.id) {

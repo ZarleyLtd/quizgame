@@ -6,7 +6,7 @@ import { checkQuestion } from '../supabase/functions/_shared/submissions.mjs';
 
 const settings = (x = {}) => ({ ...R.DEFAULT_SETTINGS, ...x });
 const people = (n, team = () => null) => Array.from({ length: n }, (_, i) => ({
-  id: 'p' + i, name: 'P' + i, team: team(i), shown: 0, turns: 0, truth_score: 0, fool_score: 0, left_at: null, setter_id: null,
+  id: 'p' + i, name: 'P' + i, team: team(i), shown: 0, turns: 0, truth_score: 0, fool_score: 0, connected: i === 0, left_at: null, setter_id: null,
 }));
 // Made-up question: real ones never go in this repo.
 const Q = { id: 'q', text: 'Test question?', answer: 'Purple Teapot', accepted: [], samples: ['Red kettle', 'Green mug', 'Blue spoon', 'Old boot'], category: 'Family', setter_id: 's1', setter_name: 'Setter Sue' };

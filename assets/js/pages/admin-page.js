@@ -1,52 +1,34 @@
-/** Question library. Answers stay hidden until tapped, so the owner can still play. */
+/** Admin page: questions, families and accounts. Answers stay hidden until tapped, so the owner can still play. */
 (function () {
   'use strict';
 
   var el = Dom.el;
   var button = Dom.button;
   var root = document.getElementById('app');
-  var token = Dom.store('admin');
   var questions = [];
   var filter = 'all';
   var open = {};
 
   function api(op, body) {
-    var full = { token: token, op: op };
+    var full = { token: Account.token(), op: op };
     Object.keys(body || {}).forEach(function (k) { full[k] = body[k]; });
     return WorkingIndicator.withWorking(QuizApi.call('admin', full), 'One moment…');
   }
 
   function problem(anchor) {
     return function (e) {
-      if (e.code === 'NOT_SIGNED_IN') {
-        Dom.store('admin', null);
-        return signIn(e.message);
-      }
+      if (e.code === 'NOT_CONNECTED') return Account.forget(); // the page then asks for an account
+      if (e.code === 'NOT_ADMIN') return needAccount();
       BriefMessage.show(e.message, anchor, { durationMs: 2500, multiline: true });
     };
   }
 
-  function signIn(note) {
-    var input = el('input');
-    input.type = 'password';
-    input.id = 'password';
-    input.autocomplete = 'current-password';
-    var label = el('label', '', 'Admin password');
-    label.htmlFor = 'password';
-    var go = el('button', '', 'Sign in');
-    var form = el('form', '', label, input, go);
-    form.onsubmit = function (event) {
-      event.preventDefault();
-      QuizApi.call('adminLogin', { password: input.value }).then(function (r) {
-        token = r.token;
-        Dom.store('admin', token);
-        load();
-      }, problem(go));
-    };
+  function needAccount() {
+    var me = Account.get();
     Dom.clear(root);
-    root.appendChild(el('h1', '', 'Questions'));
-    if (note) root.appendChild(el('p', '', note));
-    root.appendChild(form);
+    Dom.add(root, [el('h1', '', 'Admin'),
+      el('p', '', me ? 'You are connected as ' + me.nickname + '. This page needs an admin account.' : 'Connect with an admin account to use this page.'),
+      me ? button('Change account', '', function () { Account.menu(); }) : button('Connect', '', function () { Account.connect('This page needs an admin account.'); })]);
   }
 
   function load() {
@@ -82,8 +64,8 @@
     select.onchange = function () { filter = select.value; draw(); };
     Dom.clear(root);
     [el('h1', '', 'Questions'), el('p', 'hint', 'Answers stay hidden until you tap Show, so that you can still play.'), select,
-      el('div', 'tools', button('Families', 'quiet', showFamilies), button('Add a question', 'quiet', function () { edit({ accepted: [], samples: [], category: 'General' }); }),
-        button('Download a backup', 'quiet', backup), restore(), button('Change password', 'quiet', password)),
+      el('div', 'tools', button('Families', 'quiet', showFamilies), button('Accounts', 'quiet', showAccounts), button('Add a question', 'quiet', function () { edit({ accepted: [], samples: [], category: 'General' }); }),
+        button('Download a backup', 'quiet', backup), restore()),
       el('ul', 'questions', questions.filter(matches).map(item))
     ].forEach(function (n) { root.appendChild(n); });
   }
@@ -203,6 +185,108 @@
       }) : el('p', 'hint', 'Nobody has sent anything in yet.'));
   }
 
+  /* ---------- Accounts ---------- */
+
+  function showAccounts(anchor) { api('accounts').then(drawAccounts, problem(anchor)); }
+
+  function when(date) { return new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
+
+  function link(params) {
+    var url = new URL('index.html', location.href);
+    Object.keys(params).forEach(function (k) { url.searchParams.set(k, params[k]); });
+    return url.href;
+  }
+
+  function drawAccounts(r) {
+    var role = el('select', '', [['host', 'Host: can run games'], ['admin', 'Admin: can do everything']].map(function (o) {
+      var node = el('option', '', o[1]);
+      node.value = o[0];
+      return node;
+    }));
+    role.id = 'invite-role';
+    var roleLabel = el('label', '', 'Kind of account');
+    roleLabel.htmlFor = role.id;
+    var note = el('input');
+    note.id = 'invite-note';
+    note.maxLength = 40;
+    note.autocomplete = 'off';
+    var noteLabel = el('label', '', 'Who is it for? Only admins see this');
+    noteLabel.htmlFor = note.id;
+    var make = el('button', 'quiet', 'Make an invite');
+    var form = el('form', '', roleLabel, role, noteLabel, note, make);
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var name = note.value.trim();
+      api('invite_add', { role: role.value, note: name }).then(function (next) {
+        drawAccounts(next);
+        showInvite(next, role.value, name);
+      }, problem(make));
+    };
+    Dom.clear(root);
+    Dom.add(root, [el('h1', '', 'Accounts'), el('p', 'hint', 'Hosts can run games. Admins can do everything, including this page. Players need no account.'),
+      el('ul', 'questions', r.accounts.map(account)),
+      r.invites.length ? el('h2', '', 'Invites not used yet') : null,
+      r.invites.map(function (i) {
+        return el('div', 'row', el('span', '', (i.note || 'No name') + ' (' + Account.roleName(i.role) + '), until ' + when(i.expiresAt)),
+          el('span', 'tools', button('Cancel it', 'quiet', function (b) { api('invite_cancel', { id: i.id }).then(drawAccounts, problem(b)); })));
+      }),
+      el('h2', '', 'Invite someone'), form, button('Back to questions', 'quiet', load)]);
+    window.scrollTo(0, 0);
+  }
+
+  function account(a) {
+    var other = a.role === 'admin' ? 'host' : 'admin';
+    function sure(message, label, op, body) {
+      return function (b) {
+        ConfirmDialog.show({ message: message, confirmLabel: label }).then(function (yes) {
+          if (yes) api(op, body).then(function (r) { drawAccounts(r); if (r.code) showReset(r, a.nickname); }, problem(b));
+        });
+      };
+    }
+    return el('li', a.active ? '' : 'off', el('h2', '', a.nickname),
+      el('p', 'hint', [a.role === 'admin' ? 'Admin' : 'Host', a.me ? 'you' : a.note, 'last used ' + when(a.lastSeen), a.active ? '' : 'switched off'].filter(Boolean).join(' · ')),
+      a.me ? null : el('div', 'tools',
+        a.active ? button('Reset password', 'quiet', sure('Make a reset code for ' + a.nickname + '? You send them a link for choosing a new password. It works for 24 hours.', 'Make a code', 'account_reset', { id: a.id })) : null,
+        a.active ? button('Make ' + (other === 'admin' ? 'an admin' : 'a host only'), 'quiet',
+          sure(other === 'admin' ? 'Make ' + a.nickname + ' an admin? They will be able to see every question and change accounts.' : 'Make ' + a.nickname + ' a host only? They will no longer be able to use this page.',
+            'Change it', 'account_role', { id: a.id, role: other })) : null,
+        button(a.active ? 'Switch off' : 'Switch on', 'quiet', a.active
+          ? sure('Switch off ' + a.nickname + '? They will be signed out and can\'t run games.', 'Switch off', 'account_active', { id: a.id, active: false })
+          : function (b) { api('account_active', { id: a.id, active: true }).then(drawAccounts, problem(b)); })));
+  }
+
+  /** Shows a new code, the only time it can be seen, with a message that can be sent as it is. */
+  function showCode(title, intro, r, url, message) {
+    function copy(text, label) {
+      return button(label, 'quiet', function (b) {
+        navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Couldn\'t copy it'; });
+      });
+    }
+    Account.show(title, [el('p', '', intro), el('p', 'code-box', r.code),
+      navigator.share ? button('Share the message', '', function () { navigator.share({ text: message }).catch(function () {}); }) : copy(message, 'Copy the message'),
+      copy(r.code, 'Copy the code'), copy(url, 'Copy the link'),
+      el('p', 'hint', 'It works once, until ' + when(r.expiresAt) + '. It is shown only now: if it is lost, make a new one.'),
+      button('Done', '', Account.close)]);
+  }
+
+  function showInvite(r, role, name) {
+    var url = link({ invite: r.code });
+    showCode('Invite' + (name ? ' for ' + name : ''), 'Send this to the person who will ' + (role === 'admin' ? 'be an admin.' : 'run games.'), r, url,
+      'You\'re invited to ' + (role === 'admin' ? 'be an admin' : 'host games') + ' on QuizGame, the party quiz for a TV and phones.\n\n' +
+      '1. Open this link: ' + url + '\n2. Choose a nickname and a password, then tap Register.\n\n' +
+      'If the invite code isn\'t filled in for you, tap Connect, then "Register with an invite code", and enter: ' + r.code + '\n\n' +
+      'The code works once, until ' + when(r.expiresAt) + '.');
+  }
+
+  function showReset(r, nickname) {
+    var url = link({ reset: r.code, handle: nickname });
+    showCode('Reset code for ' + nickname, 'Send this to ' + nickname + '.', r, url,
+      'Here is how to choose a new password for your QuizGame account, ' + nickname + '.\n\n' +
+      '1. Open this link: ' + url + '\n2. Choose a new password, then tap Reset.\n\n' +
+      'If your nickname and the reset code aren\'t filled in for you, tap Connect, then "Forgot password?", and enter your nickname (' + nickname + '), this code and a new password: ' + r.code + '\n\n' +
+      'The code works once, until ' + when(r.expiresAt) + '.');
+  }
+
   function backup() {
     var a = el('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(questions, null, 2)], { type: 'application/json' }));
@@ -230,28 +314,11 @@
     return el('span', '', b, file);
   }
 
-  function password() {
-    var input = el('input');
-    input.type = 'password';
-    input.id = 'new-password';
-    input.autocomplete = 'new-password';
-    var label = el('label', '', 'New password (at least 8 characters)');
-    label.htmlFor = 'new-password';
-    var save = el('button', '', 'Change password');
-    var form = el('form', '', label, input, save, button('Cancel', 'quiet', draw));
-    form.onsubmit = function (event) {
-      event.preventDefault();
-      if (input.value.length < 8) return BriefMessage.show('Use at least 8 characters', save, { durationMs: 2000 });
-      api('password', { password: input.value }).then(function () {
-        draw();
-        BriefMessage.show('Password changed', null, { durationMs: 1500 });
-      }, problem(save));
-    };
-    Dom.clear(root);
-    root.appendChild(el('h1', '', 'Change password'));
-    root.appendChild(form);
+  function start() {
+    if (Account.get() && Account.get().role === 'admin') load();
+    else needAccount();
   }
 
-  if (token) load();
-  else signIn();
+  document.addEventListener('quizgame:account', start);
+  start();
 })();

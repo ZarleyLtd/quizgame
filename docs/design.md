@@ -11,7 +11,7 @@ The main decisions are listed in [section 11](#11-main-decisions).
 ## 1. How a game runs
 
 1. Someone opens the TV page. It creates a room and shows a QR code and a four-letter room code.
-2. Players scan the code and enter a name. The first to join is the **host**, who runs the game from their phone.
+2. Players scan the code and enter a name. The first person to join who is connected to a host or admin account is the **host**, who runs the game from their phone (section 5a).
 3. The host chooses the main settings: game mode, individual or team play, number of questions and, optionally, a family code (section 5). Everything else has a default.
 4. Each question goes through the stages below.
 5. After the last question, the TV shows the winners. The host can start another game with the same players.
@@ -23,7 +23,7 @@ The main decisions are listed in [section 11](#11-main-decisions).
 | Reveal | Each wrong answer that fooled someone, who wrote it and who fell for it, then the truth | "Watch the TV", then your own result | The host taps Next |
 | Scores | Leaderboard | Your score and position | The host taps Next |
 
-The host can also pause, skip a question, remove a player or end the game. If the host's phone dies, any player can take over as host after confirming.
+The host can also pause, skip a question, remove a player or end the game. If the host's phone dies, anyone connected to a host or admin account can take over after confirming, on any phone in the game.
 
 ### More settings
 
@@ -157,7 +157,26 @@ Each question has:
 - **Limit:** nobody playing sits out more than a quarter of the questions (at least one). Their other questions wait for another game, and are used beyond the limit only if there is nothing else left to ask.
 - **Teams:** a question that someone sits out doesn't count as one of their turns, so their team isn't penalised.
 
+## 5a. Accounts
+
+Accounts follow the shared Connect pattern (`cursor-sites-shared/account/USER_ACCOUNT.md`): a nickname and password, one-time invites, and reset codes from an admin.
+
+| Who | Can do |
+|---|---|
+| **Admin account** | Everything: run games, and use the admin page for questions, families and accounts |
+| **Host account** | Run games |
+| **No account** | Play, and send in family questions |
+
+- **Becoming host:** the first connected player to join runs the game. If nobody in the room is connected, the TV says so and every phone offers **Connect to run this game**.
+- **Staying host:** hosting lasts only while that phone is connected. Signing out, switching the account off or resetting its password ends it, and the room then needs another host. The game and scores are kept.
+- **Joining again under the host's name** doesn't make someone the host unless they are connected too.
+- **The TV needs no account.** Opening a room does nothing until a host joins, and typing a password with a remote is hard.
+- An admin can't switch off or demote their own account, so there is always at least one.
+
 ## 6. The TV screen
+
+**Heading:** every page, on the TV and phones, shows "QuizGame by" with the JP logo. The logo animation plays the first time a screen shows each game, including after "Start another game", but not when the page is reloaded. Tapping the logo plays it at any time.
+
 
 The TV page is only a display. It needs no remote control during the game, apart from possibly one press to allow sound. It holds nothing secret, so several screens can show the same game. Someone at a distance can open it on a laptop and follow along.
 
@@ -173,7 +192,7 @@ What the page needs:
 - **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
 - **Sound:** optional. The game must make sense without it.
-- **Reading aloud:** planned for step 6, as a host setting that is off by default. The TV reads the question when it appears, then the answers when voting opens, using the browser's own voice. The timer starts when the reading finishes. The game must still work on a TV that has no voice, or when the voice fails partway. If the owner's Samsung can't speak, the fallback is recorded audio for the library questions.
+- **Reading aloud:** planned for step 6, as a host setting that is off by default. The TV reads the question when it appears, then the answers when voting opens, using the browser's own voice. The timer starts when the reading finishes. The game must still work on a TV that has no voice, or when the voice fails partway. The owner's Samsung can't speak (tested 28 December 2026: the voice fails without giving a reason), so it needs another way: recorded audio for the library questions, or a phone reading aloud.
 
 Phones don't need to be on the same Wi-Fi as the TV. Mobile data works.
 
@@ -189,7 +208,7 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 | `tv.html` | Shared display. Creates a room if the address has none |
 | `play.html?room=` | Player's phone, including the host controls |
 | `submit.html?family=` | Send in family questions |
-| `admin.html` | Manage the library, families and flagged questions |
+| `admin.html` | Manage the library, families, flagged questions and accounts. Needs an admin account |
 
 ### Backend
 
@@ -209,7 +228,8 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 | `rounds` | Each question used in a game, and which answers were shown in what order |
 | `answers` | Every wrong answer written in a round, who wrote it and whether it was shown |
 | `votes` | Who chose what |
-| `admin_state`, `admin_sessions` | The admin password (hashed) and who is signed in |
+| `accounts`, `account_sessions` | Host and admin accounts, with hashed passwords, and where they are connected |
+| `account_codes` | One-time invites and reset codes (hashed) |
 
 Questions already played are worked out from `rounds`, so there is no separate history table. Rooms that never start a game are deleted after a day.
 
@@ -229,7 +249,7 @@ Nothing runs continuously on the server. Each stage has a stored deadline, and a
 
 - Before the reveal, the true answer and the authors of wrong answers are never sent to any screen.
 - Each phone stores a secret token for its player. It restores the player after the phone locks or the page reloads.
-- The admin password is checked only on the server and never appears in the public code. Repeated wrong attempts are blocked.
+- Account passwords and codes are checked only on the server. Repeated wrong attempts are blocked.
 - The browser holds only the project's public key, used for the live signal.
 
 ## 8. Shared patterns
@@ -239,9 +259,10 @@ Nothing runs continuously on the server. Each stage has a stored deadline, and a
 | Brief message | "Too close to the real answer", "Vote saved" |
 | Confirm dialog | End game, remove player, take over as host |
 | Working indicator | Slow saves |
-| JP logo | Footer of the join page |
+| JP logo | The heading of every page |
+| User accounts | Hosts and admins |
 | Installable app, feedback reports | Possibly later |
-| User accounts, contextual help | Not used |
+| Contextual help | Not used |
 
 ## 9. Testing
 

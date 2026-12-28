@@ -7,13 +7,15 @@
   <meta name="theme-color" content="#24123a">
   <title>QuizGame</title>
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/css/phone.css?v=2">
+  <link rel="stylesheet" href="assets/css/phone.css?v=3">
   <link rel="stylesheet" href="assets/css/brief-message.css?v=1">
   <link rel="stylesheet" href="assets/css/confirm-dialog.css?v=1">
+  <link rel="stylesheet" href="assets/css/jp-logo.css?v=1">
   <link rel="stylesheet" href="assets/css/working-indicator.css?v=1">
 </head>
 <body>
   <p id="trouble" role="status" hidden>No connection. Trying again…</p>
+  <header class="brand">QuizGame <small>by</small> <button type="button" class="jp-logo" aria-label="JP logo: tap to replay its animation"><img src="assets/icons/jpLogo-white-rotated-2000.png" alt="JP" width="37" height="22"></button></header>
   <main id="app"></main>
   <script src="assets/js/config/app-config.js?v=1"></script>
   <script src="assets/js/utils/dom.js?v=1"></script>
@@ -23,6 +25,9 @@
   <script src="assets/js/utils/brief-message.js?v=1"></script>
   <script src="assets/js/utils/confirm-dialog.js?v=1"></script>
   <script src="assets/js/utils/working-indicator.js?v=1"></script>
-  <script src="assets/js/pages/play-page.js?v=5"></script>
+  <script src="assets/js/components/brand.js?v=1"></script>
+  <script src="assets/js/components/jp-logo.js?v=1"></script>
+  <script src="assets/js/components/account.js?v=1"></script>
+  <script src="assets/js/pages/play-page.js?v=6"></script>
 </body>
 </html>

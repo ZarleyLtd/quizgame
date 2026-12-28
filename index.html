@@ -7,13 +7,13 @@
   <meta name="theme-color" content="#24123a">
   <title>QuizGame</title>
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/css/phone.css?v=2">
+  <link rel="stylesheet" href="assets/css/phone.css?v=3">
   <link rel="stylesheet" href="assets/css/brief-message.css?v=1">
   <link rel="stylesheet" href="assets/css/jp-logo.css?v=1">
 </head>
 <body>
+  <header class="brand with-account">QuizGame <small>by</small> <button type="button" class="jp-logo" aria-label="JP logo: tap to replay its animation"><img src="assets/icons/jpLogo-white-rotated-2000.png" alt="JP" width="37" height="22"></button></header>
   <main>
-    <h1>QuizGame</h1>
     <p>Make up an answer that sounds true, then spot the real one.</p>
     <form id="join">
       <label for="room">Room code, shown on the TV</label>
@@ -21,14 +21,16 @@
       <button>Join a game</button>
     </form>
     <h2>On the TV</h2>
-    <p>Open this page on the TV or laptop, then choose:</p>
+    <p>Open this page on the TV or laptop, then choose the button below. Whoever runs the game connects with a host account and scans the code.</p>
     <a class="button quiet" href="tv.html">Show the game on this screen</a>
-    <footer>
-      Created by <button type="button" class="jp-logo" aria-label="JP logo: tap to replay its animation"><img src="assets/icons/jpLogo-white-rotated-2000.png" alt="JP" width="37" height="22"></button>
-    </footer>
   </main>
+  <script src="assets/js/config/app-config.js?v=1"></script>
+  <script src="assets/js/utils/dom.js?v=1"></script>
+  <script src="assets/js/utils/api.js?v=1"></script>
   <script src="assets/js/utils/brief-message.js?v=1"></script>
+  <script src="assets/js/components/brand.js?v=1"></script>
   <script src="assets/js/components/jp-logo.js?v=1"></script>
-  <script src="assets/js/pages/index-page.js?v=1"></script>
+  <script src="assets/js/components/account.js?v=1"></script>
+  <script src="assets/js/pages/index-page.js?v=2"></script>
 </body>
 </html>

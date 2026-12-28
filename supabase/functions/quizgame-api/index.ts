@@ -3,12 +3,13 @@
  * The rules live in ../_shared and every change runs as one step in a Postgres function.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { cleanCode, cleanNickname, nicknameProblem, passwordProblem } from "../_shared/accounts.mjs";
 import {
   cleanAnswer, isTooClose, MAX_PLAYERS, mergeSettings, normalise, shuffleTeams, sitOutLimit,
 } from "../_shared/rules.mjs";
 import {
-  closeVoting, closeWriting, isDue, openQuestion, pausePatch, playAgain, playerView, present, resumePatch,
-  setterOf, settingsOf, startProblem, toStage, tvView,
+  closeVoting, closeWriting, hostOf, isDue, leaving, openQuestion, pausePatch, playAgain, playerView, present,
+  resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
 import { checkQuestion } from "../_shared/submissions.mjs";
 
@@ -142,7 +143,7 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
     return s.game.paused ? resumePatch(s, Date.now()) : null;
   },
   remove(s, b) {
-    return b.playerId === s.game.host_id ? null : leaving(s, b.playerId);
+    return b.playerId === hostOf(s) ? null : leaving(s, b.playerId, Date.now());
   },
   end(s) {
     return inPlay(s) ? toStage("final", Date.now()) : null;
@@ -151,12 +152,6 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
     return s.game.stage === "final" ? playAgain(s, Date.now()) : null;
   },
 };
-
-function leaving(s: Any, id: string) {
-  const patch: Any = { players: [{ id, left_at: new Date().toISOString() }] };
-  if (s.game.host_id === id) patch.game = { host_id: present(s).find((p: Any) => p.id !== id)?.id ?? null };
-  return patch;
-}
 
 const ANYONE: Record<string, (s: Any, b: Any, me: Any) => Any> = {
   team(s, b, me) {
@@ -176,7 +171,7 @@ const ANYONE: Record<string, (s: Any, b: Any, me: Any) => Any> = {
     return { players: [{ id: me.id, setter_id: id }] };
   },
   takeHost: (_s, _b, me) => ({ game: { host_id: me.id } }),
-  leave: (s, _b, me) => leaving(s, me.id),
+  leave: (s, _b, me) => leaving(s, me.id, Date.now()),
 };
 
 async function submit(snap: Any, me: Any, body: Any) {
@@ -197,18 +192,18 @@ async function submit(snap: Any, me: Any, body: Any) {
   if (saved.error) throw new UserError("Too late, time is up", "TOO_LATE");
 }
 
-async function handle(body: Any): Promise<Any> {
+async function handle(body: Any, ip: string): Promise<Any> {
   const action = String(body.action || "");
   if (action === "createRoom") return db("create_room", {});
-  if (action === "adminLogin") return adminResult(await db("admin_login", { password: String(body.password || "") }));
-  if (action === "admin") return adminResult(await db("admin", body));
+  if (action === "account") return account(body, ip);
+  if (action === "admin") return admin(body);
   if (action === "setter") return setter(body);
   if (action === "tv") return tvView(await settle(await load(body.code)), Date.now());
 
   if (action === "join") {
     const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 16);
     if (!name) throw new UserError("Type your name first");
-    const joined = await db("join_game", { code: String(body.code || ""), name, reclaim: body.reclaim === true, max: MAX_PLAYERS });
+    const joined = await db("join_game", { code: String(body.code || ""), name, reclaim: body.reclaim === true, max: MAX_PLAYERS, session: body.session });
     if (joined.error === "NO_ROOM") throw new UserError("That room doesn't exist", "NO_ROOM");
     if (joined.error === "NAME_TAKEN") throw new UserError("Someone here is already called " + name, "NAME_TAKEN");
     if (joined.error) throw new UserError("This room is full");
@@ -226,10 +221,15 @@ async function handle(body: Any): Promise<Any> {
     }
   } else if (HOST[action]) {
     snap = await change(snap, (s) => {
-      if (s.game.host_id !== me.id) throw new UserError("Only the host can do that", "NOT_HOST");
+      if (hostOf(s) !== me.id) throw new UserError("Only the host can do that", "NOT_HOST");
       return HOST[action](s, body);
     });
   } else if (ANYONE[action]) {
+    if (action === "takeHost") {
+      const linked = await db("link_session", { player_id: me.id, session: body.session });
+      if (linked.error) throw new UserError("Connect with a host account first", "NOT_CONNECTED");
+      snap = await load(body.code);
+    }
     snap = await change(snap, (s) => ANYONE[action](s, body, who(s, body.token)));
     if (action === "leave") return {};
   } else if (action !== "state") {
@@ -266,20 +266,69 @@ async function setter(body: Any) {
   return result;
 }
 
-function adminResult(result: Any) {
-  if (result.error === "NOT_SIGNED_IN") throw new UserError("Please sign in again", "NOT_SIGNED_IN");
-  if (result.error) throw new UserError(result.error);
+/* ---------- Accounts ---------- */
+
+const ACCOUNT_ERRORS: Record<string, string> = {
+  WRONG: "Nickname or password is wrong",
+  WRONG_CURRENT: "Current password is wrong",
+  LOCKED: "Too many attempts. Try again in a few minutes",
+  BAD_INVITE: "That invite code is wrong, used or out of date. Ask for a new one",
+  BAD_RESET: "Nickname or reset code is wrong, or the code is out of date",
+  NICKNAME_TAKEN: "That nickname is already taken",
+  NOT_CONNECTED: "Please connect again",
+  NOT_ADMIN: "This needs an admin account",
+};
+
+function accountResult(result: Any) {
+  if (result.error) throw new UserError(ACCOUNT_ERRORS[result.error] || result.error, result.error);
   return result;
+}
+
+/** Slows down guessing from one address. Each server instance counts separately, and the database also locks accounts. */
+const attempts = new Map<string, { count: number; until: number }>();
+function limitAttempts(ip: string) {
+  const now = Date.now();
+  const seen = attempts.get(ip);
+  if (!seen || seen.until < now) {
+    if (attempts.size > 5000) attempts.clear();
+    attempts.set(ip, { count: 1, until: now + 15 * 60_000 });
+  } else if (++seen.count > 40) {
+    throw new UserError(ACCOUNT_ERRORS.LOCKED, "LOCKED");
+  }
+}
+
+async function account(body: Any, ip: string) {
+  const op = String(body.op || "");
+  const args: Any = {
+    op, token: String(body.token || ""), nickname: cleanNickname(body.nickname), code: cleanCode(body.code),
+    password: String(body.password || ""), current: String(body.current || ""),
+  };
+  if (!["whoami", "signout"].includes(op)) limitAttempts(ip);
+  const problem = (op === "register" && nicknameProblem(args.nickname)) ||
+    (["register", "reset", "password"].includes(op) && passwordProblem(args.password));
+  if (problem) throw new UserError(problem);
+  return accountResult(await db("account", args));
+}
+
+async function admin(body: Any) {
+  if (["invite_add", "account_role"].includes(body.op) && !["host", "admin"].includes(body.role)) {
+    throw new UserError("Choose Host or Admin");
+  }
+  return accountResult(await db("admin", body));
 }
 
 function reply(body: unknown) {
   return new Response(JSON.stringify(body), { headers: { ...CORS, "Content-Type": "application/json" } });
 }
 
+function clientIp(req: Request) {
+  return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    return reply({ data: await handle(JSON.parse(await req.text() || "{}")) });
+    return reply({ data: await handle(JSON.parse(await req.text() || "{}"), clientIp(req)) });
   } catch (e) {
     if (e instanceof UserError) return reply({ error: e.message, code: e.code });
     console.error(e);

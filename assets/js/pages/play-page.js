@@ -18,6 +18,7 @@
   var menuOpen = false;
   var familyOpen = false;
   var claimed = '';      // the family this phone has already been matched to
+  var hostLine = null;   // on the join form: whether this phone can host
 
   /* ---------- Talking to the server ---------- */
 
@@ -37,6 +38,7 @@
     }, function (e) {
       if (anchor) anchor.disabled = false;
       if (e.code === 'NOT_IN_GAME') return gone(e);
+      if (e.code === 'NOT_CONNECTED') Account.forget();
       BriefMessage.show(e.message, anchor && document.body.contains(anchor) ? anchor : null, { durationMs: 2200, multiline: true });
       sync.refresh();
       return null;
@@ -53,6 +55,7 @@
 
   function page() {
     stageKey = '';
+    hostLine = null;
     sections = {};
     var main = Dom.clear(root);
     for (var i = 0; i < arguments.length; i++) if (arguments[i]) main.appendChild(arguments[i]);
@@ -61,7 +64,7 @@
   function noRoom() {
     var home = el('a', 'button', 'Enter another code');
     home.href = 'index.html';
-    page(el('h1', '', 'QuizGame'), el('p', '', code ? 'Room ' + code + ' doesn\'t exist. It may have been closed.' : 'You need a room code to join.'), home);
+    page(el('h1', '', 'Room not found'), el('p', '', code ? 'Room ' + code + ' doesn\'t exist. It may have been closed.' : 'You need a room code to join.'), home);
   }
 
   function gone(e) {
@@ -88,14 +91,22 @@
       event.preventDefault();
       join(input.value.trim(), false, go);
     };
-    page(el('h1', '', 'QuizGame'), el('p', '', note || 'Joining room ' + code), form);
+    page(el('h1', '', 'Join the game'), el('p', '', note || 'Joining room ' + code), form);
+    hostLine = root.appendChild(el('div'));
+    drawHostLine();
     if (!input.value) input.focus();
+  }
+
+  function drawHostLine() {
+    var me = Account.get();
+    Dom.clear(hostLine).appendChild(me ? el('p', 'hint', 'Connected as ' + me.nickname + ', so you can run the game.')
+      : button('Running the game? Connect', 'link', function () { Account.connect(); }));
   }
 
   function join(name, reclaim, go) {
     if (!name) return BriefMessage.show('Type your name first', go, { durationMs: 1800 });
     go.disabled = true;
-    WorkingIndicator.withWorking(QuizApi.call('join', { code: code, name: name, reclaim: reclaim }), 'Joining…').then(function (me) {
+    WorkingIndicator.withWorking(QuizApi.call('join', { code: code, name: name, reclaim: reclaim, session: Account.token() }), 'Joining…').then(function (me) {
       saved = { token: me.token, id: me.playerId };
       Dom.store('player_' + code, saved);
       Dom.store('last_name', name);
@@ -151,6 +162,7 @@
     }
     draw();
     claimOwn();
+    Brand.greet('play', view.code + ' ' + view.gameNo);
   }
 
   function draw() {
@@ -164,7 +176,7 @@
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     STAGES[view.stage](shown);
     section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports,
-      view.family && view.family.setters, view.me.setterId], controls);
+      view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
 
@@ -216,7 +228,8 @@
       });
       section('start', 0, function () { return button('Start the game', 'big', function (b) { act(b, 'start'); }); });
     } else {
-      section('wait', 0, function () { return el('p', 'hint', 'Waiting for the host to start.'); });
+      var leader = hostPlayer();
+      section('wait', leader && leader.name, function () { return leader ? el('p', 'hint', 'Waiting for ' + leader.name + ' to start.') : null; });
     }
   }
 
@@ -540,6 +553,22 @@
 
   /* ---------- Host controls and the menu ---------- */
 
+  function hostPlayer() { return view.players.filter(function (p) { return p.isHost; })[0]; }
+
+  function becomeHost(anchor) {
+    var fresh = !hostPlayer();
+    act(anchor, 'takeHost', { session: Account.token() }).then(function (next) {
+      if (next && fresh) restoreSettings(next); // don't change the settings of a game someone else set up
+    });
+  }
+
+  /** Connects, then runs the game if nobody else is. */
+  function connectToHost() {
+    Account.connect('Connect with a host account to run this game.').then(function (me) {
+      if (me && view && !hostPlayer()) becomeHost(null);
+    });
+  }
+
   function controls() {
     var stage = view.stage;
     var host = view.me.isHost;
@@ -547,6 +576,10 @@
     var parts = [];
     if (host && (stage === 'reveal' || stage === 'scores')) {
       parts.push(button(stage === 'reveal' && !revealed() ? 'Skip ahead' : 'Next', 'big', function (b) { act(b, 'next', here()); }));
+    }
+    if (!hostPlayer()) {
+      parts.push(el('p', 'hint', 'This game needs someone to run it.'),
+        Account.get() ? button('Run this game', '', becomeHost) : button('Connect to run this game', 'quiet', connectToHost));
     }
     var items = [];
     if (host && timed) {
@@ -586,13 +619,19 @@
         ask('End the game now and show the final scores?', 'End it', true).then(function (yes) { if (yes) act(b, 'end'); });
       }));
     }
-    if (!host) {
+    if (!host && hostPlayer() && !Account.get()) items.push(button('Connect to a host account', 'quiet', connectToHost));
+    if (!host && hostPlayer() && Account.get()) {
       items.push(button('Take over as host', 'quiet', function (b) {
-        ask('Take over running the game? Do this if the host\'s phone has stopped working.', 'Take over').then(function (yes) { if (yes) act(b, 'takeHost'); });
+        ask('Take over running the game? Do this if the host\'s phone has stopped working.', 'Take over').then(function (yes) { if (yes) becomeHost(b); });
+      }));
+    }
+    if (Account.get()) {
+      items.push(button('Account: ' + Account.get().nickname, 'quiet', function () {
+        Account.menu(host ? 'If you sign out, this game will need someone else to run it.' : '');
       }));
     }
     items.push(button('Leave the game', 'quiet', function (b) {
-      ask('Leave this game?', 'Leave', true).then(function (yes) {
+      ask(host ? 'Leave this game? Someone else with a host account will have to run it.' : 'Leave this game?', 'Leave', true).then(function (yes) {
         if (!yes) return;
         b.disabled = true;
         api('leave').then(function () { gone({ message: 'You have left the game. Room ' + code }); }, function () { b.disabled = false; });
@@ -627,6 +666,11 @@
       }
     });
   }
+
+  document.addEventListener('quizgame:account', function () {
+    if (hostLine) drawHostLine();
+    if (view && sync) { draw(); sync.refresh(); }
+  });
 
   setInterval(function () {
     if (!view || !sync) return;

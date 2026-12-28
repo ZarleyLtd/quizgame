@@ -6,6 +6,7 @@
   var number = Dom.number;
   var AUTHOR_AFTER_MS = 2500;
   var root = document.getElementById('screen');
+  var brand = document.getElementById('brand');
   var clockNode = null;
   var view = null;
   var sync = null;
@@ -46,6 +47,8 @@
 
   function isQuick() { return view.settings.mode === 'quick'; }
 
+  function host() { return view.players.filter(function (p) { return p.isHost; })[0]; }
+
   function isLast() { return view.roundNo >= view.settings.questions; }
 
   function header(withClock) {
@@ -54,6 +57,7 @@
       el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
         (view.question && view.question.setBy ? ', set by ' + view.question.setBy : '')),
       isLast() && view.settings.doubleFinal ? el('span', 'double', 'Double points') : null,
+      host() ? null : el('span', 'double', 'Needs a host'),
       el('span', 'room', 'Room ' + view.code),
       clockNode);
   }
@@ -83,7 +87,7 @@
     } else {
       people = el('div', 'chips', byJoin.map(function (p) { return chip(p); }));
     }
-    var host = view.players.filter(function (p) { return p.isHost; })[0];
+    var leader = host();
     return [
       el('div', 'columns',
         el('div', 'join',
@@ -92,11 +96,11 @@
           el('p', 'address', folder().replace(/^https?:\/\//, '').replace(/\/$/, '')),
           el('p', 'code', view.code)),
         el('div', 'people',
-          el('h1', '', 'QuizGame'),
+          el('div', 'brand-space'), // the heading sits here, outside the parts that are redrawn
           el('p', 'lead', view.players.length ? Dom.plural(view.players.length, 'player') + ' in' : 'Waiting for the first player'),
           people)),
       el('p', 'foot', rules()),
-      el('p', 'foot dim', host ? host.name + ' starts the game' : 'The first to join runs the game from their phone')
+      el('p', 'foot dim', leader ? leader.name + ' starts the game' : 'Waiting for someone with a host account to run the game')
     ];
   }
 
@@ -233,6 +237,7 @@
       clockNode = null;
       Dom.clear(root);
       root.className = 'screen stage-' + view.stage;
+      brand.className = 'brand at-' + view.stage;
       STAGES[view.stage]().forEach(function (node) { if (node) root.appendChild(node); });
     }
     if (clockNode) {
@@ -244,6 +249,7 @@
 
   function message(text) {
     drawn = '';
+    brand.className = 'brand';
     Dom.clear(root).appendChild(el('p', 'middle lead', text));
   }
 
@@ -253,7 +259,7 @@
       code: code,
       load: function () { return QuizApi.call('tv', { code: code }); },
       pollMs: function () { return 2000; },
-      onView: function (v) { view = v; trouble.hidden = true; draw(); },
+      onView: function (v) { view = v; trouble.hidden = true; draw(); Brand.greet('tv', v.code + ' ' + v.gameNo); },
       onError: function (e) {
         if (e.code === 'NO_ROOM') { sync.stop(); newRoom(); }
         else trouble.hidden = false;

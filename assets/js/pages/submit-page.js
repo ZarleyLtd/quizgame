@@ -35,11 +35,11 @@
 
   function retry(e) {
     var again = e.code === 'NO_FAMILY' ? null : button('Try again', '', open);
-    page(el('h1', '', 'QuizGame'), el('p', '', e.message), again);
+    page(el('h1', '', 'Send in questions'), el('p', '', e.message), again);
   }
 
   function open() {
-    if (!key) return page(el('h1', '', 'QuizGame'), el('p', '', 'You need the link your family was given.'));
+    if (!key) return page(el('h1', '', 'Send in questions'), el('p', '', 'You need the link your family was given.'));
     if (token) return api('state').then(home, function (e) { if (e.code === 'NOT_SETTER') problem()(e); else retry(e); });
     return api('info').then(join, retry);
   }

@@ -13,6 +13,8 @@ QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is
 
 - **Rules** are pure functions in `supabase/functions/_shared/`: `rules.mjs` (answers, rotation, scoring, teams) and `stages.mjs` (stage changes, and what each screen may see). Change them there and run `npm test`.
 - **Family questions:** `submit.html` saves through the `setter` action. They live in `questions` with a `family_id`, and `quizgame.playable()` must always leave them out of the library. `setterOf()` in `stages.mjs` says who sits a question out.
+- **Accounts:** Connect-style, for hosts and admins only (`assets/js/components/account.js`, `quizgame.account()`). `hostOf()` in `stages.mjs` decides who is host: a player can host only while the session they joined with is live. The first admin invite, or a lost admin's reset code, is made with `quizgame.new_code()` in SQL.
+- **Heading:** "QuizGame by JP" is static HTML in every page, outside the parts that scripts redraw. `brand.js` must load before the synced `jp-logo.js`, because it adds `replaceChildren` for old TVs.
 - **API:** `supabase/functions/quizgame-api/index.ts`. It loads a snapshot, works out a patch and applies it with `quizgame.commit_game`, which refuses if anything changed meanwhile. Deploy with `supabase functions deploy quizgame-api --no-verify-jwt --use-api --project-ref yzyipxvlsoxfphwobfkb`.
 - **Database:** schema `quizgame`. Every function takes and returns jsonb, and only the service role may call them. Follow the `jp-shared-supabase` skill for changes.
 - **Exposed Schemas:** `quizgame` is in the project's list, because the API uses the Data API rather than a direct connection per call. The `anon` role has no rights on the schema; never grant it any.
