@@ -1,6 +1,6 @@
 # QuizGame design
 
-Status: **agreed**, 28 December 2026. Steps 1 to 3 in section 10 are built.
+Status: **agreed**, 28 December 2026. Steps 1 to 3 in section 10 are built, and the Quick quiz mode from step 4.
 
 QuizGame is a party game for a room full of people. A TV shows an unusual question, players invent believable wrong answers on their phones, and everyone then tries to spot the true one. You score by finding the truth and by fooling other people.
 
@@ -58,6 +58,12 @@ All three modes use the same game with different settings.
 | **Bluff** | The library | Yes |
 | **Family bluff** | The family's own questions, topped up from the library | Yes |
 | **Quick quiz** | Either | No. The wrong answers are the samples stored with the question |
+
+### Quick quiz
+
+- Each question goes straight to choosing an answer, with the usual time to vote. The true answer is mixed with up to 4 of the question's samples.
+- The TV then shows all the answers at once, with the true one highlighted and the names of who chose each.
+- Only the points for the truth apply, including the double final question and the scaling for short-handed teams. The settings about writing and fooling are hidden.
 
 ### Whose wrong answers are shown
 

@@ -127,6 +127,8 @@
     Dom.add(part.node, [build()]);
   }
 
+  function isQuick() { return view.settings.mode === 'quick'; }
+
   function revealed() { return view.stage !== 'reveal' || sync.now() >= view.reveal.endsAt; }
 
   function onView(next) {
@@ -140,7 +142,7 @@
       Dom.clear(root);
       ConfirmDialog.close();
       window.scrollTo(0, 0);
-      if (view.stage === 'write' && navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+      if (view.stage === (isQuick() ? 'vote' : 'write') && navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
     }
     draw();
   }
@@ -233,7 +235,7 @@
       node.selected = o[0] === view.settings[key];
       return node;
     }));
-    select.onchange = function () { change(select, key, Number(select.value)); };
+    select.onchange = function () { change(select, key, options[select.selectedIndex][0]); };
     return el('label', 'row', el('span', '', label), select);
   }
 
@@ -254,7 +256,8 @@
   }
 
   function timings() {
-    return [choice('writeSecs', 'Time to write', SECS([30, 45, 60, 90, 0])), choice('voteSecs', 'Time to vote', SECS([20, 30, 45, 60, 0]))];
+    return [isQuick() ? null : choice('writeSecs', 'Time to write', SECS([30, 45, 60, 90, 0])),
+      choice('voteSecs', isQuick() ? 'Time to answer' : 'Time to vote', SECS([20, 30, 45, 60, 0]))];
   }
 
   function categories() {
@@ -279,15 +282,16 @@
   }
 
   function settingsForm() {
+    var bluff = !isQuick(); // Quick quiz has nothing to write, so nobody can be fooled
     var more = el('details', '', el('summary', '', 'More settings'),
-      choice('truthPoints', 'Points for the truth', POINTS([0, 250, 500, 750, 1000, 1500, 2000])),
-      choice('foolPoints', 'Points for each person fooled', POINTS([0, 100, 250, 500, 750, 1000])),
-      toggle('scaleFooling', 'Fewer fooling points in large groups'),
+      choice('truthPoints', bluff ? 'Points for the truth' : 'Points for a correct answer', POINTS([0, 250, 500, 750, 1000, 1500, 2000])),
+      bluff && choice('foolPoints', 'Points for each person fooled', POINTS([0, 100, 250, 500, 750, 1000])),
+      bluff && toggle('scaleFooling', 'Fewer fooling points in large groups'),
       toggle('doubleFinal', 'Final question counts double'),
       timings(),
-      choice('shown', 'Fake answers shown', [[0, 'Automatic']].concat(range(3, 8))),
+      bluff && choice('shown', 'Fake answers shown', [[0, 'Automatic']].concat(range(3, 8))),
       toggle('scaleTeams', 'Scale up short-handed teams'),
-      toggle('foolTeammates', 'Points for fooling a teammate'),
+      bluff && toggle('foolTeammates', 'Points for fooling a teammate'),
       categories(),
       button('Reset to defaults', 'quiet', function (b) {
         act(b, 'settings', { settings: DEFAULTS }).then(function (next) { if (next) Dom.store('settings', null); });
@@ -295,6 +299,8 @@
     more.open = moreOpen;
     more.ontoggle = function () { moreOpen = more.open; };
     return [el('h2', '', 'Game settings'),
+      choice('mode', 'Game', [['bluff', 'Bluff'], ['quick', 'Quick quiz']]),
+      el('p', 'hint', bluff ? 'Make up wrong answers, then spot the true one.' : 'No writing. Just choose the right answer.'),
       choice('teams', 'Play', [[0, 'Individually'], [2, '2 teams'], [3, '3 teams'], [4, '4 teams'], [5, '5 teams'], [6, '6 teams']]),
       choice('questions', 'Questions', range(3, 20)),
       more];
@@ -302,7 +308,7 @@
 
   // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
   var DEFAULTS = {
-    teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
+    mode: 'bluff', teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: []
   };
 
@@ -349,7 +355,7 @@
     question();
     section('options', [view.me.vote, chosen, view.options], function () {
       var pick = view.me.vote || chosen;
-      return [el('p', 'hint', pick ? 'Vote saved. Waiting for the others.' : 'Which one is true?'),
+      return [el('p', 'hint', pick ? (isQuick() ? 'Answer' : 'Vote') + ' saved. Waiting for the others.' : isQuick() ? 'Choose the right answer' : 'Which one is true?'),
         view.options.map(function (o) {
           var b = button(o.text, 'option' + (pick === o.key ? ' picked' : ''), function () {
             chosen = o.key;
@@ -378,11 +384,21 @@
     var mine = view.reveal.options.filter(function (o) { return o.authors.indexOf(view.me.id) >= 0; })[0];
     var truth = view.reveal.options.filter(function (o) { return o.kind === 'truth'; })[0];
     var lines = [];
+    if (isQuick()) return quickResult(truth);
     if (g.truth) lines.push('You found the truth: ' + number(g.truth));
     if (g.fool) lines.push('Your answer fooled ' + Dom.plural(mine.voters.length, 'person', 'people') + ': ' + number(g.fool));
     if (!total) lines.push(mine ? 'No points this time' : view.me.answer ? 'Your answer wasn\'t chosen this time' : 'No points this time');
     return [el('p', 'gain', total ? '+' + number(total) : '0'), lines.map(function (l) { return el('p', '', l); }),
       el('p', 'hint', 'The truth: ' + truth.text), report()];
+  }
+
+  function quickResult(truth) {
+    var right = view.me.vote === truth.key;
+    var gain = view.me.gain.truth;
+    var chosen = view.reveal.options.filter(function (o) { return o.key === view.me.vote; })[0];
+    return [el('p', 'gain', gain ? '+' + number(gain) : '0'),
+      el('p', '', right ? 'Correct!' : chosen ? 'You chose ' + chosen.text : 'You didn\'t answer in time'),
+      el('p', 'hint', 'The answer: ' + truth.text), report()];
   }
 
   function report() {

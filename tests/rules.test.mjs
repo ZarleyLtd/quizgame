@@ -116,7 +116,7 @@ test('teams: shuffle is even, leftovers go to the smallest', () => {
 function apply(snap, patch) {
   const s = structuredClone(snap);
   Object.assign(s.game, patch.game);
-  if (patch.new_round) { s.round = { id: 'r' + s.game.round_no }; s.question = Q; s.answers = []; s.votes = []; }
+  if (patch.new_round) { s.round = { id: 'r' + s.game.round_no, options: patch.new_round.options }; s.question = Q; s.answers = []; s.votes = []; }
   if (patch.round) Object.assign(s.round, patch.round);
   for (const c of patch.players || []) Object.assign(s.players.find((p) => p.id === c.id), c);
   return s;
@@ -150,6 +150,32 @@ test('a whole question, and nothing secret leaks before the reveal', () => {
   assert.ok(!JSON.stringify(after).includes('"tok"'));
   s = apply(s, S.playAgain(s, now));
   assert.ok(s.players.every((p) => p.truth_score === 0 && p.turns === 0));
+});
+
+test('quick quiz: no writing, sample answers only, nothing leaks, no fooling points', () => {
+  const now = Date.now();
+  let s = { game: { code: 'TEST', stage: 'lobby', version: 1, game_no: 1, round_no: 0, stage_at: new Date(now).toISOString(), settings: { mode: 'quick', teams: 2, questions: 2 }, host_id: 'p0', paused: false }, players: people(4, (i) => (i % 2) + 1), round: null, question: null, answers: [], votes: [], categories: [] };
+  assert.deepEqual(S.playerView(s, s.players[0], now).evenCounts, []);
+  s = apply(s, S.openQuestion(s, Q, now));
+  assert.equal(s.game.stage, 'vote');
+  assert.equal(Date.parse(s.game.deadline), now + 30000);
+  const views = [S.tvView(s, now), S.playerView(s, s.players[1], now)];
+  for (const v of views) assert.equal(v.options.length, 5);
+  assert.ok(!/"kind"|author|secret fact/i.test(JSON.stringify(views)));
+  const key = (kind) => s.round.options.find((o) => o.kind === kind).key;
+  s.votes = s.players.map((p, i) => ({ player_id: p.id, option_key: i ? key('sample') : key('truth') }));
+  assert.equal(S.isDue(s, now), true);
+  s = apply(s, S.closeVoting(s, now));
+  assert.deepEqual(s.players.map((p) => p.truth_score + p.fool_score), [1000, 0, 0, 0]);
+  assert.deepEqual(s.round.result.steps, []);
+  s = apply(s, S.openQuestion({ ...s, game: { ...s.game, stage: 'scores' } }, Q, now));
+  assert.equal(s.game.stage, 'vote'); assert.equal(s.game.round_no, 2);
+});
+
+test('settings: only known modes, and not during a game', () => {
+  assert.equal(R.mergeSettings({}, { mode: 'quick' }).mode, 'quick');
+  assert.equal(R.mergeSettings({}, { mode: 'other' }).mode, 'bluff');
+  assert.equal(R.mergeSettings({}, { mode: 'quick' }, true).mode, 'bluff');
 });
 
 test('pause keeps the time left and stops the stage ending', () => {

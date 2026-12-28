@@ -1,7 +1,7 @@
 /**
  * QuizGame stages and views. Pure functions over a snapshot from quizgame.load_game:
  * { game, players, round, question, answers, votes, categories }.
- * Stages: lobby → (write → vote → reveal → scores) × questions → final.
+ * Stages: lobby → (write → vote → reveal → scores) × questions → final. Quick quiz has no write stage.
  */
 import {
   DEFAULT_SETTINGS, buildOptions, evenQuestionCounts, fillTeams, scoreRound, teamScores, MIN_PLAYERS,
@@ -11,6 +11,7 @@ export const GRACE_MS = 1500; // lets answers sent on the last second arrive
 const REVEAL_LEAD_MS = 1000;
 export const REVEAL_STEP_MS = 5500;
 const REVEAL_TRUTH_MS = 4000;
+const QUICK_REVEAL_MS = 1500;
 
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -59,17 +60,21 @@ export function startProblem(snap) {
 }
 
 /** Opens a question. Used for the first and for every later one. */
-export function openQuestion(snap, question, now) {
+export function openQuestion(snap, question, now, rng = Math.random) {
   const settings = settingsOf(snap);
   const first = snap.game.stage === 'lobby';
+  const quick = settings.mode === 'quick';
   return {
     game: {
-      stage: 'write',
+      stage: quick ? 'vote' : 'write',
       round_no: first ? 1 : snap.game.round_no + 1,
       stage_at: iso(now),
-      ...timed(settings.writeSecs, now),
+      ...timed(quick ? settings.voteSecs : settings.writeSecs, now),
     },
-    new_round: { question_id: question.id },
+    new_round: {
+      question_id: question.id,
+      ...(quick ? { options: buildOptions(question, [], [], settings, rng) } : {}),
+    },
     players: first && settings.teams ? fillTeams(present(snap), settings.teams) : [],
   };
 }
@@ -93,13 +98,15 @@ export function closeVoting(snap, now) {
   const players = present(snap);
   const isFinal = snap.game.round_no >= settings.questions;
   const { options, gains } = scoreRound(snap.round.options, snap.votes, players, settings, isFinal);
-  const steps = options.filter((o) => o.kind !== 'truth' && o.voters.length)
+  const quick = settings.mode === 'quick';
+  // Quick quiz shows everything at once instead of one wrong answer at a time.
+  const steps = quick ? [] : options.filter((o) => o.kind !== 'truth' && o.voters.length)
     .sort((a, b) => a.voters.length - b.voters.length).map((o) => o.key);
   return {
     seen: seen(snap),
     game: {
       stage: 'reveal', stage_at: iso(now), deadline: null, paused: false, left_ms: null,
-      reveal_ends_at: iso(now + REVEAL_LEAD_MS + steps.length * REVEAL_STEP_MS + REVEAL_TRUTH_MS),
+      reveal_ends_at: iso(now + REVEAL_LEAD_MS + steps.length * REVEAL_STEP_MS + (quick ? QUICK_REVEAL_MS : REVEAL_TRUTH_MS)),
     },
     round: { options, result: { steps, gains } },
     players: players.map((p) => ({

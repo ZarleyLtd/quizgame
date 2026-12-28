@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_SETTINGS = {
-  mode: 'bluff',
+  mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples
   teams: 0, // 0 = individual play, otherwise 2 to 6
   questions: 8,
   truthPoints: 1000,
@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS = {
   categories: [], // empty = all
 };
 
+const MODES = ['bluff', 'quick'];
 export const TIMING_KEYS = ['writeSecs', 'voteSecs'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
@@ -51,6 +52,8 @@ export function mergeSettings(current, change, inGame = false) {
       if (key === 'teams' && n === 1) continue;
       if (key === 'shown' && (n === 1 || n === 2)) continue;
       next[key] = n;
+    } else if (key === 'mode') {
+      if (MODES.includes(value)) next[key] = value;
     } else if (typeof DEFAULT_SETTINGS[key] === 'boolean') {
       next[key] = value === true;
     } else if (key === 'categories' && Array.isArray(value)) {
@@ -148,6 +151,7 @@ export function quota(settings, playerCount) {
 
 /** Numbers of questions that give everyone equal turns at being shown, or [] if it is always equal. */
 export function evenQuestionCounts(settings, players) {
+  if (settings.mode === 'quick') return [];
   const q = quota(settings, players.length);
   const groups = settings.teams
     ? groupBy(players, (p) => p.team).map((g) => [g.length, q.perTeam])

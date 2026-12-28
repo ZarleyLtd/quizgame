@@ -136,12 +136,20 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .bar .clock { min-width: 7rem; margin-left: 2.5rem; color: #ffd23f; font-size: 4rem; font-weight: 700; line-height: 1; text-align: right; }
 .bar .hurry { color: #ff8080; }
 .question { font-size: 5rem; }
+.lengthy { font-size: 3.2rem; }
 .faded { color: #cbbbe0; font-size: 2.8rem; }
 
 .answers li { overflow: hidden; word-wrap: break-word; }
 .answers .long { font-size: 1.8rem; }
 .answers.roomy li { width: 44.2rem; height: 7.6rem; font-size: 2.8rem; }
 .answers.roomy .long { font-size: 2.2rem; }
+
+.results li { flex-direction: column; }
+.answers.results li { height: 9.2rem; }
+.results li small { margin-top: 0.4rem; font-size: 1.6rem; font-weight: 400; }
+.results .right { background: #7ee2a8; }
+.results .wrong { background: #4a3568; color: #cbbbe0; }
+.results + .fact { max-width: none; margin-top: 1rem; }
 
 .card { margin: 1rem 0; padding: 1.8rem 4rem; border-radius: 1.4rem; background: #ffd23f; color: #24123a; font-size: 4.6rem; font-weight: 700; line-height: 1.1; }
 .card.truth { background: #7ee2a8; }

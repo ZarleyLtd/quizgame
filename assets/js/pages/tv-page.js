@@ -36,12 +36,15 @@
     return ids.map(function (id) { return view.names[id] || '?'; });
   }
 
-  function nameList(ids) {
+  function nameList(ids, most) {
     var list = names(ids);
-    if (list.length > 9) return list.slice(0, 8).join(', ') + ' and ' + (list.length - 8) + ' more';
+    var max = most || 9;
+    if (list.length > max) return list.slice(0, max - 1).join(', ') + ' and ' + (list.length - max + 1) + ' more';
     if (list.length < 2) return list.join('');
     return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   }
+
+  function isQuick() { return view.settings.mode === 'quick'; }
 
   function isLast() { return view.roundNo >= view.settings.questions; }
 
@@ -58,10 +61,10 @@
 
   function rules() {
     var s = view.settings;
-    var parts = [Dom.plural(s.questions, 'question')];
+    var parts = [isQuick() ? 'Quick quiz' : 'Bluff', Dom.plural(s.questions, 'question')];
     parts.push(s.teams ? s.teams + ' teams' : 'everyone for themselves');
-    parts.push(number(s.truthPoints) + ' for the truth');
-    parts.push((s.scaleFooling && view.players.length > 8 ? 'up to ' : '') + number(s.foolPoints) + ' for each person you fool');
+    parts.push(number(s.truthPoints) + (isQuick() ? ' for a correct answer' : ' for the truth'));
+    if (!isQuick()) parts.push((s.scaleFooling && view.players.length > 8 ? 'up to ' : '') + number(s.foolPoints) + ' for each person you fool');
     return parts.join('  ·  ');
   }
 
@@ -111,11 +114,11 @@
   function vote() {
     return [
       header(true),
-      el('h2', '', view.question.text),
+      el('h2', view.question.text.length > 80 ? 'lengthy' : '', view.question.text),
       el('ul', 'answers' + (view.options.length > 6 ? '' : ' roomy'), view.options.map(function (o) {
         return el('li', o.text.length > 32 ? 'long' : '', o.text);
       })),
-      el('p', 'progress', 'Which one is true?  ' + view.progress.done.length + ' of ' + view.progress.expected + ' have voted')
+      el('p', 'progress', (isQuick() ? '' : 'Which one is true?  ') + view.progress.done.length + ' of ' + view.progress.expected + (isQuick() ? ' have answered' : ' have voted'))
     ];
   }
 
@@ -139,8 +142,23 @@
     return { step: step, author: t - step * r.stepMs >= AUTHOR_AFTER_MS };
   }
 
+  /** Quick quiz: every answer at once, with who chose it. */
+  function quickReveal(done) {
+    var truth = view.reveal.options.filter(function (o) { return o.kind === 'truth'; })[0];
+    return [
+      header(false),
+      el('h2', 'faded', view.question.text),
+      el('ul', 'answers roomy results', view.reveal.options.map(function (o) {
+        return el('li', (o.text.length > 32 ? 'long' : '') + (!done ? '' : o === truth ? ' right' : ' wrong'), el('span', '', o.text),
+          !done ? null : o.voters.length ? el('small', '', nameList(o.voters, 6)) : o === truth ? el('small', '', 'Nobody got it right!') : null);
+      })),
+      done && view.reveal.fact ? el('p', 'fact', view.reveal.fact) : null
+    ];
+  }
+
   function reveal() {
     var at = revealAt();
+    if (isQuick()) return quickReveal(at.step === 'truth');
     var r = view.reveal;
     var parts = [header(false), el('h2', 'faded', view.question.text)];
     if (at.step === 'intro') return parts.concat(el('p', 'middle lead', 'Who fell for what?'));
