@@ -203,7 +203,7 @@
         view.me.isHost ? button('Shuffle teams', 'quiet', function (b) { act(b, 'shuffle'); }) : null];
     });
     // Always there, even if empty, so that it keeps its place when a family code is added.
-    section('setter', [view.family, view.me.setterId], function () {
+    section('setter', [view.family, view.me.setterId, s.teams], function () {
       return view.family && view.family.setters.length ? setterChoice('Did you send in questions?') : null;
     });
     if (view.me.isHost) {
@@ -234,7 +234,8 @@
     select.options[0].value = '';
     select.onchange = function () { act(select, 'claim', { setterId: select.value }); };
     return [el('label', 'row', el('span', '', label), select),
-      view.me.setterId ? el('p', 'hint', 'You sit out your own questions, but score when your wrong answers fool people.') : null];
+      view.me.setterId ? el('p', 'hint', 'You sit out your own questions, but score when your wrong answers fool people.' +
+        (view.settings.teams ? '' : ' You always get at least the average of everyone else\'s scores.')) : null];
   }
 
   /** If questions were sent in from this phone, no need to ask. */
@@ -485,7 +486,8 @@
   function setterResult(total) {
     var fooled = view.reveal.options.reduce(function (n, o) { return n + (o.kind === 'sample' ? o.voters.length : 0); }, 0);
     return [el('p', 'gain', total ? '+' + number(total) : '0'),
-      el('p', '', fooled ? 'Your wrong answers fooled ' + Dom.plural(fooled, 'person', 'people') : 'Your wrong answers fooled nobody this time')];
+      el('p', '', fooled ? 'Your wrong answers fooled ' + Dom.plural(fooled, 'person', 'people') : 'Your wrong answers fooled nobody this time'),
+      view.me.gain.average && total ? el('p', 'hint', 'You get the average of everyone else\'s scores, because it was higher.') : null];
   }
 
   function quickResult(truth) {

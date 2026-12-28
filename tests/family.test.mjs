@@ -23,6 +23,23 @@ test('a setter who is playing always has wrong answers shown, and the TV never h
   assert.equal(R.buildOptions(Q, lies(p), p, settings()).filter((x) => x.kind === 'sample').length, 0);
 });
 
+test('playing individually, the setter gets the average of the others if that is higher', () => {
+  const p = people(5);
+  const o = [{ key: 'A', kind: 'truth', authors: [] }, { key: 'B', kind: 'sample', authors: [] }];
+  const vote = (...keys) => keys.map((k, i) => ({ player_id: 'p' + (i + 1), option_key: k }));
+  const gain = (v, x, final = false) => R.scoreRound(o, v, p, settings(x), final, 'p0').gains.p0;
+  assert.deepEqual(gain(vote('A', 'A', 'A', 'B')), { truth: 0, fool: 750, average: true });
+  assert.equal(gain(vote('A', 'A', 'A', 'B'), {}, true).fool, 1500);
+  assert.deepEqual(gain(vote('B', 'B', 'B', 'A')), { truth: 0, fool: 750 });
+  assert.equal(gain([]).fool, 0);
+  const t = people(5, (i) => (i % 2) + 1);
+  assert.equal(R.scoreRound(o, vote('A', 'A', 'A', 'A'), t, settings({ teams: 2 }), false, 'p0').gains.p0.fool, 0);
+});
+
+test('nobody sits out more than a quarter of the questions', () => {
+  for (const [questions, limit] of [[1, 1], [3, 1], [8, 2], [11, 2], [12, 3], [20, 5]]) assert.equal(R.sitOutLimit({ questions }), limit);
+});
+
 test('the setter gets half points for each person fooled, and can never vote or be fooled', () => {
   const p = people(4);
   const o = [{ key: 'A', kind: 'truth', authors: [] }, { key: 'B', kind: 'sample', authors: [] }];

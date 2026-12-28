@@ -98,7 +98,7 @@ The host chooses Bluff or Quick quiz. Entering a family code adds a choice of qu
 |---|---|
 | Choosing the true answer | 1,000 |
 | Each person fooled by your wrong answer | 500, or less in large groups |
-| Each person fooled by a sample wrong answer on a question you set | Half the points for fooling a person |
+| Each person fooled by a sample wrong answer on a question you set | Half the points for fooling a person. In individual play, you get everyone else's average for that question if it is higher |
 | Choosing a sample wrong answer | 0 |
 
 - **Large groups:** without an adjustment, one good lie among 25 players would decide the game. When there are more than 7 people you could fool, the points for each become 3,500 (7 × the fooling points) divided by that number. With 20 people to fool, that is 175 each. Fooling everyone is therefore worth at most 3,500 in any size of group.
@@ -154,6 +154,7 @@ Each question has:
 - Unplayed family questions come first, sharing turns between the people who set them. The library fills in after that.
 - When a family code is entered, players who sent in questions pick their name from a list, unless they are using the same phone, which is recognised. This tells the game which questions are theirs.
 - **Setters sit out their own questions.** They don't write or vote, but they score when their sample wrong answers fool people. At least one of those answers is always shown when the setter is playing, and normally two. (The exception is a host who sets 7 or 8 answers to be shown in a team game.)
+- **Limit:** nobody playing sits out more than a quarter of the questions (at least one). Their other questions wait for another game, and are used beyond the limit only if there is nothing else left to ask.
 - **Teams:** a question that someone sits out doesn't count as one of their turns, so their team isn't penalised.
 
 ## 6. The TV screen

@@ -232,6 +232,11 @@ export function buildOptions(question, answers, players, settings, rng = Math.ra
   }));
 }
 
+/** How many of their own questions one player may sit out in a game. */
+export function sitOutLimit(settings) {
+  return Math.max(1, Math.floor(settings.questions / 4));
+}
+
 /* ---------- Scoring ---------- */
 
 /** Points for each person fooled, given how many people this author could have fooled. */
@@ -242,8 +247,9 @@ export function foolValue(settings, foolable) {
 
 /**
  * Scores one question. `setterId` is the player who set it, if any: they sit out, and get half
- * the usual fooling points when their sample wrong answers fool people.
- * Returns { options: [option + voters + points], gains: { playerId: { truth, fool } } }.
+ * the usual fooling points when their sample wrong answers fool people. In individual play they never
+ * get less than everyone else's average. Team scores allow for the missed turn instead.
+ * Returns { options: [option + voters + points], gains: { playerId: { truth, fool, average? } } }.
  */
 export function scoreRound(options, votes, players, settings, isFinal, setterId = null) {
   const voting = players.filter((p) => p.id !== setterId);
@@ -281,6 +287,11 @@ export function scoreRound(options, votes, players, settings, isFinal, setterId 
     }
     return { ...option, voters, points };
   });
+  if (setter && !settings.teams && voting.length) {
+    const total = voting.reduce((sum, p) => sum + gains[p.id].truth + gains[p.id].fool, 0);
+    const average = Math.round(total / voting.length / 5) * 5;
+    if (average > gains[setterId].fool) gains[setterId] = { truth: 0, fool: average, average: true };
+  }
   return { options: scored, gains };
 }
 

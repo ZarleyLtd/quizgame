@@ -4,7 +4,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
-  cleanAnswer, isTooClose, MAX_PLAYERS, mergeSettings, normalise, shuffleTeams,
+  cleanAnswer, isTooClose, MAX_PLAYERS, mergeSettings, normalise, shuffleTeams, sitOutLimit,
 } from "../_shared/rules.mjs";
 import {
   closeVoting, closeWriting, isDue, openQuestion, pausePatch, playAgain, playerView, present, resumePatch,
@@ -72,7 +72,9 @@ function closeStage(s: Any) {
 async function nextQuestion(s: Any) {
   if (s.game.stage !== "lobby" && s.game.round_no >= settingsOf(s).questions) return toStage("final", Date.now());
   const { categories, source } = settingsOf(s);
-  const question = await db("pick_question", { game_id: s.game.id, categories, source });
+  const question = await db("pick_question", {
+    game_id: s.game.id, categories, source, sit_out_limit: sitOutLimit(settingsOf(s)),
+  });
   if (question) return openQuestion(s, question, Date.now());
   if (s.game.stage === "lobby") throw new UserError("There are no unused questions in those categories");
   return toStage("final", Date.now());
