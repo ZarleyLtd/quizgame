@@ -1,0 +1,516 @@
+/** A player's phone, including the host's controls. */
+(function () {
+  'use strict';
+
+  var el = Dom.el;
+  var button = Dom.button;
+  var number = Dom.number;
+  var root = document.getElementById('app');
+  var code = Dom.param('room').toUpperCase();
+  var saved = Dom.store('player_' + code);
+  var sync = null;
+  var view = null;
+  var stageKey = '';
+  var sections = {};
+  var draft = '';
+  var chosen = null;     // the vote being sent
+  var moreOpen = false;
+  var menuOpen = false;
+
+  /* ---------- Talking to the server ---------- */
+
+  function api(action, body) {
+    var full = { code: code, token: saved && saved.token };
+    Object.keys(body || {}).forEach(function (k) { full[k] = body[k]; });
+    return QuizApi.call(action, full);
+  }
+
+  /** Does something for the player: disables the button, shows progress and any error beside it. */
+  function act(anchor, action, body) {
+    if (anchor) anchor.disabled = true;
+    return WorkingIndicator.withWorking(api(action, body), 'One moment…').then(function (next) {
+      if (anchor) anchor.disabled = false;
+      sync.accept(next);
+      return next;
+    }, function (e) {
+      if (anchor) anchor.disabled = false;
+      if (e.code === 'NOT_IN_GAME') return gone(e);
+      BriefMessage.show(e.message, anchor && document.body.contains(anchor) ? anchor : null, { durationMs: 2200, multiline: true });
+      sync.refresh();
+      return null;
+    });
+  }
+
+  function here() { return { stage: view.stage, roundNo: view.roundNo }; }
+
+  function ask(message, label, danger) {
+    return ConfirmDialog.show({ message: message, confirmLabel: label, danger: !!danger });
+  }
+
+  /* ---------- Joining ---------- */
+
+  function page() {
+    stageKey = '';
+    sections = {};
+    var main = Dom.clear(root);
+    for (var i = 0; i < arguments.length; i++) if (arguments[i]) main.appendChild(arguments[i]);
+  }
+
+  function noRoom() {
+    var home = el('a', 'button', 'Enter another code');
+    home.href = 'index.html';
+    page(el('h1', '', 'QuizGame'), el('p', '', code ? 'Room ' + code + ' doesn\'t exist. It may have been closed.' : 'You need a room code to join.'), home);
+  }
+
+  function gone(e) {
+    if (sync) sync.stop();
+    sync = null;
+    view = null;
+    saved = null;
+    Dom.store('player_' + code, null);
+    if (e && e.code === 'NO_ROOM') noRoom();
+    else joinForm(e && e.message);
+  }
+
+  function joinForm(note) {
+    var input = el('input');
+    input.id = 'name';
+    input.maxLength = 16;
+    input.autocomplete = 'off';
+    input.value = Dom.store('last_name') || '';
+    var label = el('label', '', 'Your name');
+    label.htmlFor = 'name';
+    var go = el('button', '', 'Join');
+    var form = el('form', '', label, input, go);
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      join(input.value.trim(), false, go);
+    };
+    page(el('h1', '', 'QuizGame'), el('p', '', note || 'Joining room ' + code), form);
+    if (!input.value) input.focus();
+  }
+
+  function join(name, reclaim, go) {
+    if (!name) return BriefMessage.show('Type your name first', go, { durationMs: 1800 });
+    go.disabled = true;
+    WorkingIndicator.withWorking(QuizApi.call('join', { code: code, name: name, reclaim: reclaim }), 'Joining…').then(function (me) {
+      saved = { token: me.token, id: me.playerId };
+      Dom.store('player_' + code, saved);
+      Dom.store('last_name', name);
+      run();
+    }, function (e) {
+      go.disabled = false;
+      if (e.code === 'NO_ROOM') return noRoom();
+      if (e.code !== 'NAME_TAKEN') return BriefMessage.show(e.message, go, { durationMs: 2200, multiline: true });
+      ask(e.message + '. Is that you, coming back?', 'Yes, that\'s me').then(function (yes) {
+        if (yes) join(name, true, go);
+      });
+    });
+  }
+
+  /* ---------- Drawing ---------- */
+
+  /**
+   * Each part of the page is rebuilt only when its own data changes, so that a
+   * half-typed answer or an open menu survives other people's activity.
+   */
+  function section(name, data, build) {
+    var looks = JSON.stringify(data);
+    var part = sections[name];
+    if (!part) {
+      part = sections[name] = { node: el('section', name) };
+      root.appendChild(part.node);
+    }
+    if (part.looks === looks) return;
+    part.looks = looks;
+    Dom.clear(part.node);
+    Dom.add(part.node, [build()]);
+  }
+
+  function revealed() { return view.stage !== 'reveal' || sync.now() >= view.reveal.endsAt; }
+
+  function onView(next) {
+    view = next;
+    var key = [view.gameNo, view.roundNo, view.stage].join();
+    if (key !== stageKey) {
+      stageKey = key;
+      sections = {};
+      draft = '';
+      chosen = null;
+      Dom.clear(root);
+      ConfirmDialog.close();
+      window.scrollTo(0, 0);
+      if (view.stage === 'write' && navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+    }
+    draw();
+  }
+
+  function draw() {
+    if (!view) return;
+    var shown = revealed();
+    var score = view.me.score - (shown || !view.me.gain ? 0 : view.me.gain.truth + view.me.gain.fool);
+    section('top', [view.me.name, view.me.team, score, view.stage === 'lobby'], function () {
+      return [el('span', view.me.team ? 'chip team-' + view.me.team : 'chip', view.me.name),
+        el('span', 'score', view.stage === 'lobby' ? 'Room ' + code : number(score))];
+    });
+    if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
+    STAGES[view.stage](shown);
+    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs], controls);
+    tick();
+  }
+
+  function tick() {
+    var part = sections.clock;
+    if (!view || !part) return;
+    var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
+    part.node.firstChild.textContent = view.paused ? 'Paused' : left === null ? '' : left + ' s';
+    part.node.className = 'clock' + (left !== null && left <= 10 ? ' hurry' : '');
+    // Send a half-finished answer rather than lose it.
+    if (view.stage === 'write' && left === 0 && !view.me.answer && draft.trim() && !tick.sent) {
+      tick.sent = true;
+      api('submit', { stage: 'write', roundNo: view.roundNo, text: draft }).then(sync.accept, function () {});
+    }
+    if (left !== 0) tick.sent = false;
+  }
+
+  /* ---------- Stages ---------- */
+
+  function lobby() {
+    var s = view.settings;
+    section('people', [view.players, s.teams], function () {
+      if (!s.teams) {
+        return [el('h2', '', Dom.plural(view.players.length, 'player')),
+          el('div', 'chips', view.players.map(function (p) { return el('span', 'chip', p.name); }))];
+      }
+      var teams = [];
+      for (var t = 1; t <= s.teams; t++) (function (n) {
+        var members = view.players.filter(function (p) { return p.team === n; });
+        var b = button('', 'team-pick team-' + n + (view.me.team === n ? ' mine' : ''), function (x) { act(x, 'team', { team: n }); });
+        b.appendChild(el('strong', '', TEAMS[n]));
+        b.appendChild(el('span', '', members.map(function (p) { return p.name; }).join(', ') || 'Nobody yet'));
+        teams.push(b);
+      })(t);
+      return [el('h2', '', 'Choose your team'), teams, warnTeams(),
+        view.me.isHost ? button('Shuffle teams', 'quiet', function (b) { act(b, 'shuffle'); }) : null];
+    });
+    if (view.me.isHost) {
+      section('settings', [s, view.categories], settingsForm);
+      section('even', [view.evenCounts, s.questions], function () {
+        var counts = view.evenCounts || [];
+        if (!counts.length || counts.indexOf(s.questions) >= 0) return null;
+        return el('p', 'hint', 'With this many players, everyone\'s answers are shown equally often with ' + counts.slice(0, 4).join(', ') + ' questions.');
+      });
+      section('start', 0, function () { return button('Start the game', 'big', function (b) { act(b, 'start'); }); });
+    } else {
+      section('wait', 0, function () { return el('p', 'hint', 'Waiting for the host to start.'); });
+    }
+  }
+
+  function warnTeams() {
+    var sizes = [];
+    for (var t = 1; t <= view.settings.teams; t++) sizes.push(view.players.filter(function (p) { return p.team === t; }).length);
+    var small = Math.min.apply(null, sizes);
+    var large = Math.max.apply(null, sizes);
+    if (!view.settings.scaleTeams || !small || small * 2 >= large) return null;
+    return el('p', 'hint', 'One team is less than half the size of another, so its scores will be multiplied a lot. More even teams are fairer.');
+  }
+
+  function range(from, to) {
+    var out = [];
+    for (var i = from; i <= to; i++) out.push([i, String(i)]);
+    return out;
+  }
+
+  var SECS = function (list) {
+    return list.map(function (n) { return [n, n ? n + ' seconds' : 'No limit']; });
+  };
+  var POINTS = function (list) { return list.map(function (n) { return [n, number(n)]; }); };
+
+  function choice(key, label, options) {
+    var select = el('select', '', options.map(function (o) {
+      var node = el('option', '', o[1]);
+      node.value = o[0];
+      node.selected = o[0] === view.settings[key];
+      return node;
+    }));
+    select.onchange = function () { change(select, key, Number(select.value)); };
+    return el('label', 'row', el('span', '', label), select);
+  }
+
+  function toggle(key, label) {
+    var box = el('input');
+    box.type = 'checkbox';
+    box.checked = view.settings[key];
+    box.onchange = function () { change(box, key, box.checked); };
+    return el('label', 'row', el('span', '', label), box);
+  }
+
+  function change(node, key, value) {
+    var settings = {};
+    settings[key] = value;
+    act(node, 'settings', { settings: settings }).then(function (next) {
+      if (next) Dom.store('settings', next.settings);
+    });
+  }
+
+  function timings() {
+    return [choice('writeSecs', 'Time to write', SECS([30, 45, 60, 90, 0])), choice('voteSecs', 'Time to vote', SECS([20, 30, 45, 60, 0]))];
+  }
+
+  function categories() {
+    var picked = view.settings.categories;
+    return el('fieldset', '', el('legend', '', 'Question categories'), view.categories.map(function (c) {
+      var box = el('input');
+      box.type = 'checkbox';
+      box.checked = !picked.length || picked.indexOf(c.name) >= 0;
+      box.onchange = function () {
+        var names = view.categories.map(function (x) { return x.name; });
+        var next = names.filter(function (n) {
+          return n === c.name ? box.checked : !picked.length || picked.indexOf(n) >= 0;
+        });
+        if (!next.length) {
+          box.checked = true;
+          return BriefMessage.show('Keep at least one', box, { durationMs: 1800 });
+        }
+        change(box, 'categories', next.length === names.length ? [] : next);
+      };
+      return el('label', 'row', el('span', '', c.name + ' (' + c.count + ')'), box);
+    }));
+  }
+
+  function settingsForm() {
+    var more = el('details', '', el('summary', '', 'More settings'),
+      choice('truthPoints', 'Points for the truth', POINTS([0, 250, 500, 750, 1000, 1500, 2000])),
+      choice('foolPoints', 'Points for each person fooled', POINTS([0, 100, 250, 500, 750, 1000])),
+      toggle('scaleFooling', 'Fewer fooling points in large groups'),
+      toggle('doubleFinal', 'Final question counts double'),
+      timings(),
+      choice('shown', 'Fake answers shown', [[0, 'Automatic']].concat(range(3, 8))),
+      toggle('scaleTeams', 'Scale up short-handed teams'),
+      toggle('foolTeammates', 'Points for fooling a teammate'),
+      categories(),
+      button('Reset to defaults', 'quiet', function (b) {
+        act(b, 'settings', { settings: DEFAULTS }).then(function (next) { if (next) Dom.store('settings', null); });
+      }));
+    more.open = moreOpen;
+    more.ontoggle = function () { moreOpen = more.open; };
+    return [el('h2', '', 'Game settings'),
+      choice('teams', 'Play', [[0, 'Individually'], [2, '2 teams'], [3, '3 teams'], [4, '4 teams'], [5, '5 teams'], [6, '6 teams']]),
+      choice('questions', 'Questions', range(3, 20)),
+      more];
+  }
+
+  // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
+  var DEFAULTS = {
+    teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
+    writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: []
+  };
+
+  /** Brings back the host's settings from last time, once per room. */
+  function restoreSettings(first) {
+    var last = Dom.store('settings');
+    if (!last || !first.me.isHost || first.stage !== 'lobby' || first.gameNo !== 1 || Dom.store('restored') === code) return;
+    Dom.store('restored', code);
+    var known = first.categories.map(function (c) { return c.name; });
+    last.categories = (last.categories || []).filter(function (c) { return known.indexOf(c) >= 0; });
+    act(null, 'settings', { settings: last });
+  }
+
+  function question() {
+    section('question', 0, function () {
+      return [el('p', 'hint', 'Question ' + view.roundNo + ' of ' + view.settings.questions), el('h2', '', view.question.text)];
+    });
+  }
+
+  function write() {
+    question();
+    section('answer', view.me.answer, function () {
+      if (view.me.answer) return [el('p', 'mine', view.me.answer), el('p', 'hint', 'Saved. Waiting for the others.')];
+      var input = el('textarea');
+      input.id = 'fake';
+      input.maxLength = 60;
+      input.rows = 2;
+      input.value = draft;
+      input.oninput = function () { draft = input.value; };
+      input.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+      var label = el('label', '', 'Make up an answer that sounds true');
+      label.htmlFor = 'fake';
+      var go = button('Send', 'big', send);
+      function send() {
+        if (go.disabled) return;
+        if (!draft.trim()) return BriefMessage.show('Type an answer first', go, { durationMs: 1800 });
+        act(go, 'submit', { stage: 'write', roundNo: view.roundNo, text: draft });
+      }
+      return [label, input, go];
+    });
+  }
+
+  function vote() {
+    question();
+    section('options', [view.me.vote, chosen, view.options], function () {
+      var pick = view.me.vote || chosen;
+      return [el('p', 'hint', pick ? 'Vote saved. Waiting for the others.' : 'Which one is true?'),
+        view.options.map(function (o) {
+          var b = button(o.text, 'option' + (pick === o.key ? ' picked' : ''), function () {
+            chosen = o.key;
+            draw();
+            act(null, 'submit', { stage: 'vote', roundNo: view.roundNo, option: o.key }).then(function (ok) {
+              if (!ok) { chosen = null; draw(); }
+            });
+          });
+          b.disabled = !!pick;
+          return b;
+        }),
+        view.me.answer && !view.me.shown ? el('p', 'hint', 'Your own answer wasn\'t chosen this time.') : null];
+    });
+  }
+
+  function reveal(shown) {
+    section('result', shown, function () {
+      if (!shown) return el('p', 'watch', 'Watch the TV');
+      return result();
+    });
+  }
+
+  function result() {
+    var g = view.me.gain;
+    var total = g.truth + g.fool;
+    var mine = view.reveal.options.filter(function (o) { return o.authors.indexOf(view.me.id) >= 0; })[0];
+    var truth = view.reveal.options.filter(function (o) { return o.kind === 'truth'; })[0];
+    var lines = [];
+    if (g.truth) lines.push('You found the truth: ' + number(g.truth));
+    if (g.fool) lines.push('Your answer fooled ' + Dom.plural(mine.voters.length, 'person', 'people') + ': ' + number(g.fool));
+    if (!total) lines.push(mine ? 'No points this time' : view.me.answer ? 'Your answer wasn\'t chosen this time' : 'No points this time');
+    return [el('p', 'gain', total ? '+' + number(total) : '0'), lines.map(function (l) { return el('p', '', l); }),
+      el('p', 'hint', 'The truth: ' + truth.text), report()];
+  }
+
+  function report() {
+    return button('Report a problem with this question', 'link', function (b) {
+      ask('Report this question as wrong or poor? It won\'t be used again until it has been checked.', 'Report it').then(function (yes) {
+        if (!yes) return;
+        act(b, 'flag', { reason: 'Reported by ' + view.me.name }).then(function (ok) {
+          if (!ok) return;
+          BriefMessage.show('Thanks, reported', b, { durationMs: 1500 });
+          b.disabled = true;
+        });
+      });
+    });
+  }
+
+  function place() {
+    var me = view.players.filter(function (p) { return p.id === view.me.id; })[0];
+    var team = view.teams.filter(function (t) { return t.team === view.me.team; })[0];
+    var ends = ['th', 'st', 'nd', 'rd'];
+    function nth(n) { return n + (ends[(n % 100 - 20) % 10] || ends[n % 100] || ends[0]); }
+    return [team ? el('p', 'place', TEAMS[team.team] + ' team: ' + nth(team.rank)) : null,
+      el('p', team ? '' : 'place', 'You are ' + nth(me.rank) + ' of ' + view.players.length),
+      el('p', 'gain', number(me.score))];
+  }
+
+  function scores() {
+    section('place', [view.players, view.teams], place);
+  }
+
+  function final() {
+    section('place', [view.players, view.teams], function () { return [el('h2', '', 'Game over')].concat(place()); });
+    if (view.me.isHost) section('again', 0, function () { return button('Play again', 'big', function (b) { act(b, 'again'); }); });
+  }
+
+  var STAGES = { lobby: lobby, write: write, vote: vote, reveal: reveal, scores: scores, final: final };
+
+  /* ---------- Host controls and the menu ---------- */
+
+  function controls() {
+    var stage = view.stage;
+    var host = view.me.isHost;
+    var timed = stage === 'write' || stage === 'vote';
+    var parts = [];
+    if (host && (stage === 'reveal' || stage === 'scores')) {
+      parts.push(button(stage === 'reveal' && !revealed() ? 'Skip ahead' : 'Next', 'big', function (b) { act(b, 'next', here()); }));
+    }
+    var items = [];
+    if (host && timed) {
+      items.push(button(view.paused ? 'Carry on' : 'Pause', 'quiet', function (b) { act(b, view.paused ? 'resume' : 'pause'); }));
+      items.push(button('Stop waiting and move on', 'quiet', function (b) {
+        var at = here();
+        ask('Move on without the people who haven\'t finished?', 'Move on').then(function (yes) { if (yes) act(b, 'next', at); });
+      }));
+      items.push(button('Skip this question', 'quiet', function (b) {
+        var at = here();
+        ask('Skip this question? Nobody will score.', 'Skip it').then(function (yes) { if (yes) act(b, 'skip', at); });
+      }));
+      items.push(el('div', '', timings()));
+    }
+    if (host && view.players.length > 1) {
+      var others = el('select', '', el('option', '', 'Remove a player…'), view.players.filter(function (p) { return !p.isHost; }).map(function (p) {
+        var o = el('option', '', p.name);
+        o.value = p.id;
+        return o;
+      }));
+      others.setAttribute('aria-label', 'Remove a player');
+      others.onchange = function () {
+        var id = others.value;
+        var name = others.options[others.selectedIndex].text;
+        others.selectedIndex = 0;
+        ask('Remove ' + name + ' from the game?', 'Remove', true).then(function (yes) { if (yes) act(others, 'remove', { playerId: id }); });
+      };
+      items.push(others);
+    }
+    if (host && stage !== 'lobby' && stage !== 'final') {
+      items.push(button('End the game', 'quiet', function (b) {
+        ask('End the game now and show the final scores?', 'End it', true).then(function (yes) { if (yes) act(b, 'end'); });
+      }));
+    }
+    if (!host) {
+      items.push(button('Take over as host', 'quiet', function (b) {
+        ask('Take over running the game? Do this if the host\'s phone has stopped working.', 'Take over').then(function (yes) { if (yes) act(b, 'takeHost'); });
+      }));
+    }
+    items.push(button('Leave the game', 'quiet', function (b) {
+      ask('Leave this game?', 'Leave', true).then(function (yes) {
+        if (!yes) return;
+        b.disabled = true;
+        api('leave').then(function () { gone({ message: 'You have left the game. Room ' + code }); }, function () { b.disabled = false; });
+      });
+    }));
+    var menu = el('details', 'menu', el('summary', '', host ? 'Host menu' : 'Menu'), items);
+    menu.open = menuOpen;
+    menu.ontoggle = function () { menuOpen = menu.open; };
+    parts.push(menu);
+    return parts;
+  }
+
+  /* ---------- Start ---------- */
+
+  function run() {
+    var trouble = document.getElementById('trouble');
+    var first = true;
+    page(el('p', 'hint', 'Connecting…'));
+    sync = RoomSync.start({
+      code: code,
+      spreadMs: 400,
+      load: function () { return api('state'); },
+      pollMs: function (v, connected) { return v && v.stage === 'lobby' ? 4000 : connected ? 15000 : 4000; },
+      onView: function (v) {
+        trouble.hidden = true;
+        onView(v);
+        if (first) { first = false; restoreSettings(v); }
+      },
+      onError: function (e) {
+        if (e.code === 'NOT_IN_GAME' || e.code === 'NO_ROOM') gone(e);
+        else trouble.hidden = false;
+      }
+    });
+  }
+
+  setInterval(function () {
+    if (!view || !sync) return;
+    if (view.stage === 'reveal') draw(); // the result appears when the TV has finished
+    else tick();
+  }, 250);
+
+  if (!/^[A-Z]{4}$/.test(code)) noRoom();
+  else if (saved) run();
+  else joinForm();
+})();

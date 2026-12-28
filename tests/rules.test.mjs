@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../supabase/functions/_shared/rules.mjs';
+import * as S from '../supabase/functions/_shared/stages.mjs';
+
+const settings = (x = {}) => ({ ...R.DEFAULT_SETTINGS, ...x });
+const people = (n, team = () => null) => Array.from({ length: n }, (_, i) => ({
+  id: 'p' + i, name: 'P' + i, team: team(i), shown: 0, turns: 0, truth_score: 0, fool_score: 0, left_at: null,
+}));
+// Made-up question: real ones never go in this repo.
+const Q = { id: 'q', text: 'Test question?', answer: 'Purple Teapot', accepted: ['Violet teapot'], samples: ['Red kettle', 'Green mug', 'Blue spoon', 'Old boot'], category: 'Test', fact: 'Secret fact' };
+
+test('close answers are caught, different ones are not', () => {
+  for (const t of ['purple teapot', 'A PURPLE TEAPOT!', 'Purple tea pot', 'purpel teapot', 'It was a purple teapot', 'violet teapot'])
+    assert.ok(R.isTooClose(t, Q), t);
+  for (const t of ['Purple', 'Teapot', 'purple kettle', 'a hat']) assert.ok(!R.isTooClose(t, Q), t);
+  assert.ok(!R.isTooClose('1924', { answer: '1923' }));
+  assert.ok(R.isTooClose('12,000', { answer: '12000' }));
+  assert.ok(R.isTooClose('café', { answer: 'CAFE' }));
+  assert.ok(!R.isTooClose('cat', { answer: 'bat' }));
+});
+
+test('up to 8 players: every answer is shown; 9 or more: six', () => {
+  for (const [n, want] of [[3, 3], [8, 8], [9, 6], [24, 6]]) {
+    const p = people(n);
+    const a = p.map((x, i) => ({ player_id: x.id, text: 'LIE ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i].repeat(4) }));
+    assert.equal(R.chooseShown(a, p, settings()).length, want);
+  }
+});
+
+test('teams get equal numbers shown', () => {
+  for (const [teams, per] of [[2, 3], [3, 2], [4, 1], [6, 1]]) {
+    const p = people(24, (i) => (i % teams) + 1);
+    const shown = R.chooseShown(p.map((x) => ({ player_id: x.id, text: 'L' + x.id })), p, settings({ teams }));
+    for (let t = 1; t <= teams; t++) assert.equal(shown.filter((s) => p.find((x) => x.id === s.authors[0]).team === t).length, per);
+  }
+});
+
+test('turns rotate evenly: 24 players, 8 questions, two each', () => {
+  const p = people(24);
+  for (let q = 0; q < 8; q++) {
+    for (const s of R.chooseShown(p.map((x) => ({ player_id: x.id, text: 'L' + x.id })), p, settings()))
+      p.find((x) => x.id === s.authors[0]).shown++;
+  }
+  assert.ok(p.every((x) => x.shown === 2));
+  assert.deepEqual(R.evenQuestionCounts(settings(), p), [4, 8, 12, 16, 20]);
+  assert.deepEqual(R.evenQuestionCounts(settings(), people(5)), []);
+});
+
+test('identical answers are merged and credited to both', () => {
+  const p = people(3);
+  const shown = R.chooseShown([{ player_id: 'p0', text: 'BAREFOOT' }, { player_id: 'p1', text: 'BARE FOOT' }, { player_id: 'p2', text: 'X RAY' }], p, settings());
+  assert.equal(shown.length, 2);
+  assert.deepEqual(shown.find((s) => s.authors.length === 2).authors.sort(), ['p0', 'p1']);
+});
+
+test('options: one truth, filled to five, no clashing samples', () => {
+  const o = R.buildOptions({ ...Q, samples: ['Violet teapot', 'red kettle', 'Green mug', 'Blue spoon'] }, [{ player_id: 'p0', text: 'RED KETTLE' }], people(2), settings());
+  assert.equal(o.filter((x) => x.kind === 'truth').length, 1);
+  assert.equal(o.filter((x) => x.text === 'RED KETTLE').length, 1);
+  assert.ok(!o.some((x) => x.text === 'VIOLET TEAPOT'));
+  assert.equal(o.length, 4);
+  assert.ok(o.every((x) => x.text === x.text.toUpperCase()));
+});
+
+test('scoring: truth, fooling, double final', () => {
+  const p = people(4);
+  const o = [{ key: 'A', kind: 'truth', text: 'T', authors: [] }, { key: 'B', kind: 'player', text: 'L', authors: ['p0'] }];
+  const v = [{ player_id: 'p0', option_key: 'A' }, { player_id: 'p1', option_key: 'B' }, { player_id: 'p2', option_key: 'B' }];
+  assert.deepEqual(R.scoreRound(o, v, p, settings(), false).gains.p0, { truth: 1000, fool: 1000 });
+  assert.deepEqual(R.scoreRound(o, v, p, settings(), true).gains.p0, { truth: 2000, fool: 2000 });
+  assert.deepEqual(R.scoreRound(o, v, p, settings({ doubleFinal: false }), true).gains.p0, { truth: 1000, fool: 1000 });
+});
+
+test('fooling is worth less in large groups, up to the same maximum', () => {
+  assert.equal(R.foolValue(settings(), 7), 500);
+  assert.equal(R.foolValue(settings(), 20), 175);
+  assert.equal(R.foolValue(settings({ scaleFooling: false }), 20), 500);
+});
+
+test('fooling a teammate scores nothing unless allowed; shared lies score once per team', () => {
+  const p = people(4, (i) => (i < 2 ? 1 : 2));
+  const o = [{ key: 'A', kind: 'truth', authors: [] }, { key: 'B', kind: 'player', authors: ['p0'] }];
+  const v = [{ player_id: 'p1', option_key: 'B' }, { player_id: 'p2', option_key: 'B' }];
+  assert.equal(R.scoreRound(o, v, p, settings({ teams: 2 }), false).gains.p0.fool, 500);
+  assert.equal(R.scoreRound(o, v, p, settings({ teams: 2, foolTeammates: true }), false).gains.p0.fool, 1000);
+  o[1].authors = ['p0', 'p1'];
+  const g = R.scoreRound(o, [v[1]], p, settings({ teams: 2 }), false).gains;
+  assert.equal(g.p0.fool + g.p1.fool, 500);
+});
+
+test('team scores match the example in the design document', () => {
+  const p = people(9, (i) => (i < 5 ? 1 : 2)).map((x) => ({ ...x, turns: 8 }));
+  p[0].truth_score = 6000; p[0].fool_score = 3000; p[5].truth_score = 4000; p[5].fool_score = 4500;
+  assert.deepEqual(R.teamScores(p, settings({ teams: 2 })).map((t) => t.score), [9000, 9500]);
+  assert.deepEqual(R.teamScores(p, settings({ teams: 2, scaleTeams: false })).map((t) => t.score), [9000, 8500]);
+});
+
+test('settings: bad values ignored, only timings change during a game', () => {
+  const s = R.mergeSettings({}, { teams: 1, questions: 99, truthPoints: 'x', foolPoints: 250, hack: 1, scaleTeams: false });
+  assert.equal(s.teams, 0); assert.equal(s.questions, 8); assert.equal(s.truthPoints, 1000);
+  assert.equal(s.foolPoints, 250); assert.equal(s.hack, undefined); assert.equal(s.scaleTeams, false);
+  const t = R.mergeSettings(s, { foolPoints: 0, writeSecs: 90 }, true);
+  assert.equal(t.foolPoints, 250); assert.equal(t.writeSecs, 90);
+});
+
+test('teams: shuffle is even, leftovers go to the smallest', () => {
+  const sizes = [0, 0, 0, 0];
+  for (const { team } of R.shuffleTeams(people(10), 4)) sizes[team - 1]++;
+  assert.deepEqual(sizes.sort(), [2, 2, 3, 3]);
+  const p = people(4, (i) => [1, 1, 2, null][i]);
+  assert.deepEqual(R.fillTeams(p, 2), [{ id: 'p3', team: 2 }]);
+});
+
+/** Applies a patch as the database would. */
+function apply(snap, patch) {
+  const s = structuredClone(snap);
+  Object.assign(s.game, patch.game);
+  if (patch.new_round) { s.round = { id: 'r' + s.game.round_no }; s.question = Q; s.answers = []; s.votes = []; }
+  if (patch.round) Object.assign(s.round, patch.round);
+  for (const c of patch.players || []) Object.assign(s.players.find((p) => p.id === c.id), c);
+  return s;
+}
+
+test('a whole question, and nothing secret leaks before the reveal', () => {
+  const now = Date.now();
+  let s = { game: { code: 'TEST', stage: 'lobby', version: 1, game_no: 1, round_no: 0, stage_at: new Date(now).toISOString(), settings: {}, host_id: 'p0', paused: false }, players: people(4), round: null, question: null, answers: [], votes: [], categories: [] };
+  assert.equal(S.startProblem(s), null);
+  s = apply(s, S.openQuestion(s, Q, now));
+  assert.equal(S.isDue(s, now), false);
+  const leaks = (v) => /teapot|secret fact|kind|author|token/i.test(JSON.stringify(v));
+  s.players.forEach((p) => { p.token = 'tok'; });
+  assert.ok(!leaks(S.tvView(s, now)) && !leaks(S.playerView(s, s.players[1], now)));
+  s.answers = s.players.map((p) => ({ player_id: p.id, text: 'LIE BY ' + p.id.toUpperCase() }));
+  assert.ok(!JSON.stringify(S.tvView(s, now)).includes('LIE BY'));
+  assert.equal(S.isDue(s, now), true);
+  s = apply(s, S.closeWriting(s, now));
+  const tv = S.tvView(s, now); const phone = S.playerView(s, s.players[1], now);
+  assert.equal(tv.options.length, 5); assert.equal(phone.options.length, 4);
+  assert.ok(!phone.options.some((o) => o.text === 'LIE BY P1'));
+  assert.ok(!/"kind"|author|secret fact|"tok"/i.test(JSON.stringify([tv, phone])));
+  const truth = s.round.options.find((o) => o.kind === 'truth').key;
+  const lie0 = s.round.options.find((o) => o.authors.includes('p0')).key;
+  s.votes = [{ player_id: 'p0', option_key: truth }, { player_id: 'p1', option_key: lie0 }];
+  assert.equal(S.isDue(s, now), false);
+  assert.equal(S.isDue(s, now + 40000), true);
+  s = apply(s, S.closeVoting(s, now));
+  const after = S.playerView(s, s.players[0], now);
+  assert.equal(after.me.score, 1500); assert.deepEqual(after.reveal.steps, [lie0]);
+  assert.ok(!JSON.stringify(after).includes('"tok"'));
+  s = apply(s, S.playAgain(s, now));
+  assert.ok(s.players.every((p) => p.truth_score === 0 && p.turns === 0));
+});
+
+test('pause keeps the time left and stops the stage ending', () => {
+  const now = Date.now();
+  const s = { game: { stage: 'write', deadline: new Date(now + 20000).toISOString(), paused: false }, players: people(1), answers: [{ player_id: 'p0' }], votes: [] };
+  const p = apply(s, S.pausePatch(s, now));
+  assert.equal(S.isDue(p, now + 99999), false);
+  assert.equal(Date.parse(apply(p, S.resumePatch(p, now + 60000)).game.deadline), now + 80000);
+});

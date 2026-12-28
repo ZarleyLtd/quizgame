@@ -1,0 +1,212 @@
+/**
+ * QuizGame stages and views. Pure functions over a snapshot from quizgame.load_game:
+ * { game, players, round, question, answers, votes, categories }.
+ * Stages: lobby → (write → vote → reveal → scores) × questions → final.
+ */
+import {
+  DEFAULT_SETTINGS, buildOptions, evenQuestionCounts, fillTeams, scoreRound, teamScores, MIN_PLAYERS,
+} from './rules.mjs';
+
+export const GRACE_MS = 1500; // lets answers sent on the last second arrive
+const REVEAL_LEAD_MS = 1000;
+export const REVEAL_STEP_MS = 5500;
+const REVEAL_TRUTH_MS = 4000;
+
+const iso = (ms) => new Date(ms).toISOString();
+
+export function settingsOf(snap) {
+  return { ...DEFAULT_SETTINGS, ...snap.game.settings };
+}
+
+export function present(snap) {
+  return snap.players.filter((p) => !p.left_at);
+}
+
+function timed(secs, now) {
+  return { deadline: secs ? iso(now + secs * 1000) : null, paused: false, left_ms: null };
+}
+
+/** Number of answers and votes this patch was worked out from. The database rejects it if more arrived. */
+function seen(snap) {
+  return snap.answers.length + snap.votes.length;
+}
+
+export function progress(snap) {
+  const done = new Set((snap.game.stage === 'write' ? snap.answers : snap.votes).map((r) => r.player_id));
+  const players = present(snap);
+  return { done: players.filter((p) => done.has(p.id)).map((p) => p.id), expected: players.length };
+}
+
+/** Should the write or vote stage end now? */
+export function isDue(snap, now) {
+  const { stage, paused, deadline } = snap.game;
+  if (paused || (stage !== 'write' && stage !== 'vote')) return false;
+  if (deadline && now >= Date.parse(deadline) + GRACE_MS) return true;
+  const p = progress(snap);
+  return p.expected > 0 && p.done.length >= p.expected;
+}
+
+export function startProblem(snap) {
+  if (present(snap).length < MIN_PLAYERS) return `At least ${MIN_PLAYERS} players are needed`;
+  const settings = settingsOf(snap);
+  if (settings.teams) {
+    const players = present(snap);
+    const changes = new Map(fillTeams(players, settings.teams).map((c) => [c.id, c.team]));
+    const filled = new Set(players.map((p) => changes.get(p.id) || p.team));
+    if (filled.size < settings.teams) return 'Every team needs at least one player';
+  }
+  return null;
+}
+
+/** Opens a question. Used for the first and for every later one. */
+export function openQuestion(snap, question, now) {
+  const settings = settingsOf(snap);
+  const first = snap.game.stage === 'lobby';
+  return {
+    game: {
+      stage: 'write',
+      round_no: first ? 1 : snap.game.round_no + 1,
+      stage_at: iso(now),
+      ...timed(settings.writeSecs, now),
+    },
+    new_round: { question_id: question.id },
+    players: first && settings.teams ? fillTeams(present(snap), settings.teams) : [],
+  };
+}
+
+/** write → vote */
+export function closeWriting(snap, now, rng = Math.random) {
+  const settings = settingsOf(snap);
+  const options = buildOptions(snap.question, snap.answers, present(snap), settings, rng);
+  const shownIds = new Set(options.flatMap((o) => o.authors));
+  return {
+    seen: seen(snap),
+    game: { stage: 'vote', stage_at: iso(now), ...timed(settings.voteSecs, now) },
+    round: { options },
+    players: snap.players.filter((p) => shownIds.has(p.id)).map((p) => ({ id: p.id, shown: p.shown + 1 })),
+  };
+}
+
+/** vote → reveal */
+export function closeVoting(snap, now) {
+  const settings = settingsOf(snap);
+  const players = present(snap);
+  const isFinal = snap.game.round_no >= settings.questions;
+  const { options, gains } = scoreRound(snap.round.options, snap.votes, players, settings, isFinal);
+  const steps = options.filter((o) => o.kind !== 'truth' && o.voters.length)
+    .sort((a, b) => a.voters.length - b.voters.length).map((o) => o.key);
+  return {
+    seen: seen(snap),
+    game: {
+      stage: 'reveal', stage_at: iso(now), deadline: null, paused: false, left_ms: null,
+      reveal_ends_at: iso(now + REVEAL_LEAD_MS + steps.length * REVEAL_STEP_MS + REVEAL_TRUTH_MS),
+    },
+    round: { options, result: { steps, gains } },
+    players: players.map((p) => ({
+      id: p.id,
+      turns: p.turns + 1,
+      truth_score: p.truth_score + gains[p.id].truth,
+      fool_score: p.fool_score + gains[p.id].fool,
+    })),
+  };
+}
+
+export function toStage(stage, now) {
+  return { game: { stage, stage_at: iso(now), deadline: null, paused: false, left_ms: null } };
+}
+
+export function pausePatch(snap, now) {
+  const { deadline } = snap.game;
+  return { game: { paused: true, left_ms: deadline ? Math.max(0, Date.parse(deadline) - now) : null, deadline: null } };
+}
+
+export function resumePatch(snap, now) {
+  const left = snap.game.left_ms;
+  return { game: { paused: false, left_ms: null, deadline: left == null ? null : iso(now + Math.max(left, 5000)) } };
+}
+
+/** Same players, scores back to zero. */
+export function playAgain(snap, now) {
+  return {
+    game: { ...toStage('lobby', now).game, round_no: 0, game_no: snap.game.game_no + 1, clear_round: true },
+    players: snap.players.map((p) => ({ id: p.id, truth_score: 0, fool_score: 0, turns: 0, shown: 0 })),
+  };
+}
+
+/* ---------- What each screen may see ---------- */
+
+function ranked(list) {
+  const sorted = [...list].sort((a, b) => b.score - a.score);
+  return sorted.map((x) => ({ ...x, rank: 1 + sorted.filter((y) => y.score > x.score).length }));
+}
+
+function common(snap, now) {
+  const { game, question, round } = snap;
+  const settings = settingsOf(snap);
+  const view = {
+    now,
+    version: game.version,
+    code: game.code,
+    stage: game.stage,
+    gameNo: game.game_no,
+    roundNo: game.round_no,
+    deadline: game.deadline ? Date.parse(game.deadline) : null,
+    paused: game.paused,
+    stageAt: Date.parse(game.stage_at),
+    settings,
+    players: ranked(present(snap).map((p) => ({
+      id: p.id, name: p.name, team: settings.teams ? p.team : null, isHost: p.id === game.host_id,
+      score: p.truth_score + p.fool_score,
+    }))),
+    teams: ranked(teamScores(snap.players, settings)),
+  };
+  if (question && game.stage !== 'lobby' && game.stage !== 'final') {
+    view.question = { text: question.text, category: question.category };
+  }
+  if (game.stage === 'write' || game.stage === 'vote') view.progress = progress(snap);
+  if (game.stage === 'reveal' || game.stage === 'scores') {
+    view.reveal = {
+      endsAt: Date.parse(game.reveal_ends_at),
+      stepMs: REVEAL_STEP_MS,
+      leadMs: REVEAL_LEAD_MS,
+      steps: round.result.steps,
+      options: round.options,
+      fact: question.fact,
+    };
+    const everyone = Object.fromEntries(snap.players.map((p) => [p.id, p.name]));
+    view.names = everyone;
+  }
+  return view;
+}
+
+export function tvView(snap, now) {
+  const view = common(snap, now);
+  if (snap.game.stage === 'vote') view.options = snap.round.options.map(({ key, text }) => ({ key, text }));
+  return view;
+}
+
+export function playerView(snap, player, now) {
+  const view = common(snap, now);
+  const { stage } = snap.game;
+  const mine = snap.answers.find((a) => a.player_id === player.id);
+  const vote = snap.votes.find((v) => v.player_id === player.id);
+  view.me = {
+    id: player.id, name: player.name, team: view.settings.teams ? player.team : null,
+    isHost: player.id === snap.game.host_id, score: player.truth_score + player.fool_score,
+    answer: mine ? mine.text : null, vote: vote ? vote.option_key : null,
+  };
+  if (stage === 'vote') {
+    const own = snap.round.options.find((o) => o.authors.includes(player.id));
+    view.me.shown = !!own;
+    view.options = snap.round.options.filter((o) => o !== own).map(({ key, text }) => ({ key, text }));
+  }
+  if (stage === 'reveal' || stage === 'scores') {
+    view.me.gain = snap.round.result.gains[player.id] || { truth: 0, fool: 0 };
+    view.me.shown = snap.round.options.some((o) => o.authors.includes(player.id));
+  }
+  if (stage === 'lobby' && view.me.isHost) {
+    view.categories = snap.categories || [];
+    view.evenCounts = evenQuestionCounts(view.settings, present(snap));
+  }
+  return view;
+}

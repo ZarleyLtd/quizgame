@@ -1,6 +1,6 @@
 # QuizGame design
 
-Status: **agreed**, 28 December 2026. Building has started with the TV test page (step 1 in section 10).
+Status: **agreed**, 28 December 2026. Steps 1 and 2 in section 10 are built.
 
 QuizGame is a party game for a room full of people. A TV shows an unusual question, players invent believable wrong answers on their phones, and everyone then tries to spot the true one. You score by finding the truth and by fooling other people.
 
@@ -197,17 +197,17 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 | `rounds` | Each question used in a game, and which answers were shown in what order |
 | `answers` | Every wrong answer written in a round, who wrote it and whether it was shown |
 | `votes` | Who chose what |
-| `game_pulse` | The "something changed" signal. The only table browsers can read directly |
+| `admin_state`, `admin_sessions` | The admin password (hashed) and who is signed in |
 
 Questions already played are worked out from `rounds`, so there is no separate history table. Rooms that never start a game are deleted after a day.
 
 ### Keeping screens in step
 
-- When a game changes stage, the server updates `game_pulse`. Each screen is notified and fetches its own view.
+- When a game changes stage, the database sends a live message to the room (`realtime.send`). Each screen then fetches its own view. Unlike Scrabble, there is no signal table, so browsers can't read any table directly.
 - **Only stage changes send a signal.** The free plan allows 100 realtime messages a second, and exceeding it disconnects people. Signalling all 25 phones for each of 25 answers would mean about 650 messages in a few seconds.
 - The TV asks for progress ("14 of 22 answered") every 2 seconds instead.
 - After a signal, each phone waits a random fraction of a second before fetching, to spread the load.
-- If the live connection is lost, every visible screen checks every few seconds until it returns. Scrabble's version stops after two minutes, which would freeze a TV.
+- Every visible screen also checks regularly in case a signal is missed: phones every 15 seconds, or every 4 if the live connection is lost. Scrabble's version stops after two minutes, which would freeze a TV.
 
 ### Timers
 

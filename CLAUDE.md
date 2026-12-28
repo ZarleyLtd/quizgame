@@ -1,10 +1,21 @@
 # CLAUDE.md
 
-QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Only the TV test page exists so far (build step 1).
+QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Built so far: steps 1 and 2 (TV test page and core game). `quota()` already rotates shown answers in large groups, but 25 players have not been tested.
 
 - **Repo and site:** `ZarleyLtd/quizgame` (lowercase, public), at https://zarleyltd.github.io/quizgame/. The local folder is `Quizgame`.
 - **Never commit questions or answers**, including in migrations, tests and docs. They live only in the database. The owner plays the game, so don't show them library answers in chat either.
 - **TV pages** (`tv*.html`, `assets/css/tv.css` and the scripts they load) must work in old TV browsers: ES5 JavaScript, and no CSS grid, `min()`, `clamp()`, `inset` or flexbox `gap`. The owner's Samsung TV runs **Chromium 56** (Tizen 4.0), so that is the minimum. It has no wake lock.
 - **Live updates in the browser** use `assets/js/utils/live-channel.js`, a plain WebSocket. Don't load supabase-js on TV pages: it crashes on loading before Chromium 71.
-- **TV test page:** `tv-test.html` and `tv-test-phone.html` talk over a Realtime broadcast channel and use no database tables. The game itself will use a `quizgame.game_pulse` table, as Scrabble does.
+- **TV test page:** `tv-test.html` and `tv-test-phone.html` talk over a Realtime broadcast channel and use no database tables.
 - **Serve locally:** `npx serve .`. `serve.json` sets `cleanUrls: false` so that query strings survive.
+
+## How it works
+
+- **Rules** are pure functions in `supabase/functions/_shared/`: `rules.mjs` (answers, rotation, scoring, teams) and `stages.mjs` (stage changes, and what each screen may see). Change them there and run `npm test`.
+- **API:** `supabase/functions/quizgame-api/index.ts`. It loads a snapshot, works out a patch and applies it with `quizgame.commit_game`, which refuses if anything changed meanwhile. Deploy with `supabase functions deploy quizgame-api --no-verify-jwt --use-api --project-ref yzyipxvlsoxfphwobfkb`.
+- **Database:** schema `quizgame`. Every function takes and returns jsonb, and only the service role may call them. Follow the `jp-shared-supabase` skill for changes.
+- **Exposed Schemas:** until `quizgame` is added in the dashboard, `db()` in the API falls back to one direct connection per call, which can't cope with a big group. Remove the fallback once it is exposed.
+- **Screens:** `room-sync.js` keeps a page in step (live signal plus regular checks). `play-page.js` redraws in sections so that a half-typed answer survives.
+- **Default settings** are in both `rules.mjs` and `play-page.js`. Keep them the same.
+- **When any script or stylesheet changes**, bump the `?v=` numbers in the HTML pages, because TVs hold on to old copies.
+- **Testing:** use made-up questions in a category called `Test`, choose only that category in the game's settings, and delete them afterwards. Then real questions aren't used up.

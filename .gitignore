@@ -13,3 +13,4 @@ supabase/.branches/
 # Questions and answers live only in the database. This repo is public.
 /data/
 /library/
+deno.lock
