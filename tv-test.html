@@ -6,13 +6,13 @@
   <meta name="robots" content="noindex">
   <title>QuizGame TV test</title>
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/css/tv.css">
+  <link rel="stylesheet" href="assets/css/tv.css?v=2">
 </head>
 <body>
   <div id="edge"></div>
 
   <section id="checks" class="screen">
-    <h1>TV test</h1>
+    <h1>TV test <small>version 2</small></h1>
     <div class="columns">
       <div class="join">
         <div id="qr"></div>
@@ -22,6 +22,7 @@
       <div class="report">
         <table>
           <tr><th>Live updates</th><td id="live">Connecting…</td></tr>
+          <tr><th>Server</th><td id="server">Checking…</td></tr>
           <tr><th>Phone signal</th><td id="delay">Not tested yet</td></tr>
           <tr><th>Sound</th><td id="sound"></td></tr>
           <tr><th>Keep screen awake</th><td id="awake"></td></tr>
@@ -54,9 +55,8 @@
 
   <div id="flash"></div>
   <script src="assets/js/vendor/qrcode.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
-  <script src="assets/js/config/app-config.js"></script>
-  <script src="assets/js/utils/test-channel.js"></script>
-  <script src="assets/js/pages/tv-test-page.js"></script>
+  <script src="assets/js/config/app-config.js?v=2"></script>
+  <script src="assets/js/utils/live-channel.js?v=2"></script>
+  <script src="assets/js/pages/tv-test-page.js?v=2"></script>
 </body>
 </html>

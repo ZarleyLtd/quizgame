@@ -24,7 +24,7 @@
     return;
   }
 
-  link = TestChannel.open(found[1], function (msg) {
+  link = LiveChannel.open('quizgame-tv-test:' + found[1], function (msg) {
     if (msg.type !== 'pong' || !pending || msg.id !== pending.id) return;
     var ms = Date.now() - pending.at;
     clearTimeout(pending.timer);
@@ -36,7 +36,7 @@
     enable(connected);
   });
   if (!link) {
-    status.textContent = 'The live library failed to load. Check your internet and refresh.';
+    status.textContent = 'This browser does not support live updates.';
     return;
   }
 
@@ -48,7 +48,7 @@
       at: Date.now(),
       timer: setTimeout(function () {
         pending = null;
-        result.textContent = 'No answer from the TV. Is its page still open?';
+        result.textContent = 'No answer from the TV. Check what the TV shows beside Live updates.';
       }, TIMEOUT_MS)
     };
     result.textContent = 'Waiting for the TV…';

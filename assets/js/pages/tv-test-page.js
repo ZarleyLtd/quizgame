@@ -1,6 +1,6 @@
 /**
  * TV test page: reports what this TV's browser can do.
- * Old-style JavaScript on purpose (see test-channel.js).
+ * Old-style JavaScript on purpose (see live-channel.js).
  */
 (function () {
   'use strict';
@@ -13,6 +13,7 @@
   var drops = 0;
   var everConnected = false;
   var wasConnected = false;
+  var lastReason = '';
   var log = loadLog();
   var audio = null;
   var link = null;
@@ -44,7 +45,7 @@
   function drawLog() {
     var list = el('log');
     list.innerHTML = '';
-    log.slice(-7).reverse().forEach(function (line) {
+    log.slice(-5).reverse().forEach(function (line) {
       var li = document.createElement('li');
       li.textContent = line;
       list.appendChild(li);
@@ -168,16 +169,33 @@
     }
   }
 
-  function onStatus(connected) {
+  function onStatus(connected, reason) {
     if (connected) {
       set('live', 'Connected' + (drops ? ', after ' + drops + ' dropped' : ''), 'good');
-      if (!wasConnected) note(everConnected ? 'Live updates reconnected' : 'Live updates connected');
+      note(everConnected ? 'Live updates reconnected' : 'Live updates connected');
       everConnected = true;
     } else {
-      set('live', 'Not connected, retrying', 'bad');
-      if (wasConnected) { drops++; note('Live updates dropped'); }
+      set('live', 'Retrying (' + reason + ')', 'bad');
+      if (wasConnected) drops++;
+      // Repeated failures for the same reason would push everything else off the log.
+      if (wasConnected || reason !== lastReason) note('Live updates failed: ' + reason);
     }
+    lastReason = reason;
     wasConnected = connected;
+  }
+
+  /** Checks ordinary web requests, which the game could fall back on. */
+  function checkServer() {
+    var cfg = window.QUIZGAME_CONFIG;
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', cfg.SUPABASE_URL + '/auth/v1/health?apikey=' + encodeURIComponent(cfg.SUPABASE_ANON_KEY));
+    xhr.timeout = 10000;
+    xhr.onload = function () {
+      set('server', xhr.status === 200 ? 'Reachable' : 'Answered with error ' + xhr.status,
+        xhr.status === 200 ? 'good' : 'warn');
+    };
+    xhr.onerror = xhr.ontimeout = function () { set('server', 'Not reachable', 'bad'); };
+    xhr.send();
   }
 
   function tick() {
@@ -246,10 +264,11 @@
       if (result && result.catch) result.catch(function () { note('Full screen was refused'); });
     };
 
-    link = TestChannel.open(code, onMessage, onStatus);
+    checkServer();
+    link = LiveChannel.open('quizgame-tv-test:' + code, onMessage, onStatus);
     if (!link) {
-      set('live', 'Library failed to load', 'bad');
-      note('Live library failed to load: old browser or no internet');
+      set('live', 'Not supported by this browser', 'bad');
+      note('This browser has no WebSocket support');
     }
   }
 
