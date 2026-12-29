@@ -136,6 +136,7 @@ export function openQuestion(snap, question, now, rng = Math.random) {
     new_round: {
       question_id: question.id,
       ...(quick ? { options } : {}),
+      ...(question.pictureUrl ? { picture_url: question.pictureUrl } : {}),
     },
     players: first && settings.teams ? fillTeams(present(snap), settings.teams) : [],
   };
@@ -237,7 +238,7 @@ function common(snap, now) {
   };
   if (snap.family) view.family = { id: snap.family.id, name: snap.family.name, left: snap.family.left, setters: snap.family.setters };
   if (question && game.stage !== 'lobby' && game.stage !== 'final') {
-    view.question = { text: question.text, category: question.category, setBy: question.setter_name || null };
+    view.question = { text: question.text, category: question.category, setBy: question.setter_name || null, picture: round?.picture_url || null };
   }
   if (game.stage === 'final') view.winnerAt = view.stageAt + TALLY_MS;
   if (game.stage === 'write' || game.stage === 'vote') {

@@ -142,6 +142,7 @@ Each question has:
 - the question, the true answer and any other accepted spellings
 - 3 to 5 sample wrong answers
 - a category, and an optional fact to show at the reveal
+- an optional picture
 - its source: the library, or a family and the person who set it
 
 ### The library
@@ -159,6 +160,16 @@ Each question has:
 - Loaded questions join the library under a category the loader names. To play only those, the host chooses that category in the settings.
 - People can correct their own questions by loading them again, or remove them. They can't change anyone else's. Admins see who loaded each one.
 - Quick quiz skips questions with fewer than three fake answers.
+
+### Pictures
+
+- A question can have one picture. It shows on the TV and on the phones, from the question to the reveal.
+- Picture questions are mixed in with the others. For a full picture round, put them in a category of their own and choose only that one.
+- **Adding one:** on the admin page's question form, through the family link, or in a spreadsheet. In a sheet, a cell after the answer holds the picture's file name, and the loader then asks for the files.
+- The browser shrinks each picture to about 100 KB before sending it, which also removes hidden details such as where a photo was taken.
+- Files are in a private storage bucket. When a question is asked, the server makes a link that works for a day, and every screen uses that same link.
+- Pictures that no question uses are deleted after a day, the next time someone adds one.
+- The backup holds the questions but not the picture files. Restoring brings back a picture question only if its picture is still stored.
 
 ### Family questions
 
@@ -178,7 +189,7 @@ Accounts follow the shared Connect pattern (`cursor-sites-shared/account/USER_AC
 | Who | Can do |
 |---|---|
 | **Admin account** | Everything: run games, and use the admin page for questions, families and accounts |
-| **Host account** | Run games |
+| **Host account** | Run games, load questions from a spreadsheet, and invite other hosts |
 | **No account** | Play, and send in family questions |
 
 - **Becoming host:** the first connected player to join runs the game. If nobody in the room is connected, the TV says so and every phone offers **Connect to run this game**.
@@ -243,6 +254,7 @@ Hosts and admins can install the app on their home screen. `sw.js` is registered
 | `families` | Family code and private submission link |
 | `setters` | People who have sent in questions |
 | `questions` | Library and family questions, with their sample wrong answers |
+| `media` | Pictures in storage, and who added them |
 | `question_flags` | Problems reported by players |
 | `games` | Room code, all the settings, current stage and its deadline |
 | `players` | Name, secret token, team, host flag, score |

@@ -456,8 +456,16 @@
   function question() {
     section('question', 0, function () {
       return [el('p', 'hint', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
-        (view.question.setBy ? ', set by ' + view.question.setBy : '')), el('h2', '', view.question.text)];
+        (view.question.setBy ? ', set by ' + view.question.setBy : '')), el('h2', '', view.question.text), picture()];
     });
+  }
+
+  function picture() {
+    if (!view.question.picture) return null;
+    var img = el('img', 'picture');
+    img.src = view.question.picture;
+    img.alt = 'The picture for this question';
+    return img;
   }
 
   function sitOut() {

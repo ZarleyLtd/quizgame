@@ -1,5 +1,6 @@
 /**
- * Reads questions from a spreadsheet: one per row, as question, real answer, then any wrong answers.
+ * Reads questions from a spreadsheet: one per row, as question, real answer, then any wrong answers. A cell after
+ * the answer that holds only a picture's file name, such as cake.jpg, adds that picture.
  * Takes tab or comma separated text, from a file or pasted. Pure, and tested in tests/spreadsheet.test.mjs.
  */
 import { answerKey, normalise } from './rules.mjs';
@@ -8,6 +9,7 @@ import { checkQuestion } from './submissions.mjs';
 export const MAX_ROWS = 500;
 export const QUICK_SAMPLES = 3; // Quick quiz needs this many wrong answers
 const MAX_SAMPLES = 10;
+const FILE_NAME = /^[^\\/:*?"<>|]+\.(jpe?g|png|webp|gif|heic|heif|bmp|avif)$/i;
 
 /** The character between columns, judged from the first row that has anything in it. */
 function separator(text) {
@@ -52,7 +54,7 @@ export function parseRows(input) {
 
 const isHeading = (row) => /^question/i.test(row[0] || '') && /answer/i.test(row[1] || '');
 
-/** Returns { questions, problems: [{ row, message }], few }: `few` have too few wrong answers for Quick quiz. */
+/** Returns { questions, problems: [{ row, message }], few }. A question's `picture` is a file name. `few` have too few wrong answers for Quick quiz. */
 export function readQuestions(text) {
   const rows = parseRows(text).map((cells, i) => ({ row: i + 1, cells })).filter((r) => r.cells.some(Boolean));
   if (rows.length && isHeading(rows[0].cells)) rows.shift();
@@ -62,7 +64,8 @@ export function readQuestions(text) {
   const seen = new Map();
   for (const { row, cells } of rows) {
     const [question, answer, ...others] = cells;
-    const samples = others.filter((x) => normalise(x));
+    const picture = others.find((x) => FILE_NAME.test(x))?.toLowerCase() || null;
+    const samples = others.filter((x) => normalise(x) && !FILE_NAME.test(x));
     // The same wrong answer twice does no harm here, so keep one.
     const unique = samples.filter((x, i) => samples.findIndex((y) => answerKey(y) === answerKey(x)) === i);
     let problem = !normalise(question) ? 'There is no question in the first column' : !normalise(answer) ? 'There is no real answer in the second column' : null;
@@ -75,7 +78,7 @@ export function readQuestions(text) {
     if (problem) problems.push({ row, message: problem });
     else {
       seen.set(checked.question.text, row);
-      questions.push({ text: checked.question.text, answer: checked.question.answer, samples: checked.question.samples });
+      questions.push({ text: checked.question.text, answer: checked.question.answer, samples: checked.question.samples, picture });
     }
   }
   return { questions, problems, few: questions.filter((q) => q.samples.length < QUICK_SAMPLES).length };

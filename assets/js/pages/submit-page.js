@@ -97,13 +97,14 @@
     return el('details', '', el('summary', '', 'What makes a good question?'),
       el('p', '', 'Something true, surprising and hard to guess. Family stories work very well:'),
       el('p', 'hint', '"What did Uncle Joe once leave on the roof of the car?"'),
+      el('p', '', 'You can add a picture too. Old family photos are perfect: "What happened just after this was taken?"'),
       el('p', '', 'The real answer should be a few words, not a sentence.'),
       el('p', '', 'Make the wrong answers sound just as likely as the real one, and about the same length.'));
   }
 
   function item(q) {
     return el('li', '', el('p', '', q.text),
-      el('p', 'hint', 'Answer: ' + q.answer + (q.played ? '. Already played.' : '')),
+      el('p', 'hint', (q.picture ? 'Has a picture. ' : '') + 'Answer: ' + q.answer + (q.played ? '. Already played.' : '')),
       el('div', 'tools', button('Edit', 'quiet', function () { edit(q); }), button('Remove', 'quiet', function (b) {
         ConfirmDialog.show({ message: 'Remove this question?', confirmLabel: 'Remove', danger: true }).then(function (yes) {
           if (yes) api('remove', { id: q.id }).then(home, problem(b));
@@ -133,18 +134,19 @@
       return field('Wrong answer ' + (i + 1) + (i > 2 ? ' (optional)' : ''), q.samples[i], 60);
     });
     var accepted = field('Other ways to say the real answer, one per line (optional)', q.accepted.join('\n'), 400, 2);
+    var picture = Picture.picker(q, { setterToken: token }, problem);
     var fact = field('Something to add when the answer is shown (optional)', q.fact, 120, 2);
     var save = el('button', 'big', 'Save');
     var before = values();
 
     function values() {
       return {
-        id: q.id, text: text.input.value, answer: answer.input.value, fact: fact.input.value,
+        id: q.id, picture: picture.value(), text: text.input.value, answer: answer.input.value, fact: fact.input.value,
         samples: samples.map(function (s) { return s.input.value; }), accepted: accepted.input.value.split('\n')
       };
     }
 
-    var form = el('form', '', text.nodes, answer.nodes, samples.map(function (s) { return s.nodes; }), accepted.nodes,
+    var form = el('form', '', text.nodes, picture.node, answer.nodes, samples.map(function (s) { return s.nodes; }), accepted.nodes,
       el('p', 'hint', 'If a player types one of these, they are asked for something else.'), fact.nodes, save,
       button('Cancel', 'quiet', function () {
         if (JSON.stringify(values()) === JSON.stringify(before)) return home(me);
@@ -152,6 +154,7 @@
       }));
     form.onsubmit = function (event) {
       event.preventDefault();
+      if (picture.busy()) return BriefMessage.show('The picture is still being added', save, { durationMs: 1800 });
       save.disabled = true;
       api('save', { question: values() }).then(function (state) {
         home(state);

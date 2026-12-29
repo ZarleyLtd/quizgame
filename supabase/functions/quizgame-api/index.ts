@@ -12,7 +12,7 @@ import {
   resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
 import { QUICK_SAMPLES, readQuestions } from "../_shared/spreadsheet.mjs";
-import { checkQuestion } from "../_shared/submissions.mjs";
+import { checkQuestion, PICTURE } from "../_shared/submissions.mjs";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -79,11 +79,55 @@ async function nextQuestion(s: Any) {
     game_id: s.game.id, categories, source, sit_out_limit: sitOutLimit(settingsOf(s)),
     min_samples: quick ? QUICK_SAMPLES : 0,
   });
-  if (question) return openQuestion(s, question, Date.now());
+  if (question) {
+    if (question.picture) question.pictureUrl = (await links([question.picture], 24 * 3600))[0];
+    return openQuestion(s, question, Date.now());
+  }
   if (s.game.stage === "lobby") {
     throw new UserError("There are no unused questions in those categories" + (quick ? ` with ${QUICK_SAMPLES} or more wrong answers, which Quick quiz needs` : ""));
   }
   return toStage("final", Date.now());
+}
+
+/* ---------- Pictures ---------- */
+
+const bucket = () => supabase.storage.from("quizgame");
+const MAX_PICTURE = 200 * 1024; // browsers aim for half this
+
+/** Saves a picture that the browser has already shrunk, and returns the name to save with the question. */
+async function addPicture(body: Any) {
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(String(body.data || "")), (c) => c.charCodeAt(0));
+  } catch {
+    throw new UserError("That picture didn't arrive properly. Please try again");
+  }
+  if (bytes.length > MAX_PICTURE) throw new UserError("That picture is too big");
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new UserError("That isn't a picture we can use");
+  const path = crypto.randomUUID() + ".jpg";
+  const { strays } = accountResult(await db("add_media", {
+    path, token: String(body.token || ""), ...(body.setterToken ? { setter_token: String(body.setterToken) } : {}),
+  }));
+  const { error } = await bucket().upload(path, bytes, { contentType: "image/jpeg", cacheControl: "86400" });
+  if (error) throw new Error("upload: " + error.message);
+  if (strays.length) await bucket().remove(strays);
+  return { picture: path };
+}
+
+/** Temporary links, in the same order. */
+async function links(paths: string[], seconds: number): Promise<(string | null)[]> {
+  if (!paths.length) return [];
+  const { data, error } = await bucket().createSignedUrls(paths, seconds);
+  if (error) throw new Error("links: " + error.message);
+  return paths.map((path) => data.find((d: Any) => d.path === path)?.signedUrl || null);
+}
+
+/** Adds a link to each question that has a picture, for the pages where questions are edited. */
+async function withLinks(result: Any) {
+  const pictured = (result.questions || []).filter((q: Any) => q.picture);
+  const urls = await links(pictured.map((q: Any) => q.picture), 3600);
+  pictured.forEach((q: Any, i: number) => q.pictureUrl = urls[i]);
+  return result;
 }
 
 /* ---------- Players' actions ---------- */
@@ -203,6 +247,7 @@ async function handle(body: Any, ip: string): Promise<Any> {
   if (action === "account") return account(body, ip);
   if (action === "admin") return admin(body);
   if (action === "setter") return setter(body);
+  if (action === "picture") return addPicture(body);
   if (action === "invites") return accountResult(await db("host_invites", body));
   if (action === "bulk") return bulk(body);
   if (action === "tv") return tvView(await settle(await load(body.code)), Date.now());
@@ -270,7 +315,7 @@ async function setter(body: Any) {
   }
   const result = await db("setter", args);
   if (result.error) throw new UserError(SETTER_ERRORS[result.error] || result.error, result.error);
-  return result;
+  return withLinks(result);
 }
 
 /* ---------- Accounts ---------- */
@@ -284,6 +329,7 @@ const ACCOUNT_ERRORS: Record<string, string> = {
   NICKNAME_TAKEN: "That nickname is already taken",
   NOT_CONNECTED: "Please connect again",
   NOT_ADMIN: "This needs an admin account",
+  NOT_SETTER: "Please enter your name again",
 };
 
 function accountResult(result: Any) {
@@ -321,7 +367,8 @@ async function admin(body: Any) {
   if (["invite_add", "account_role"].includes(body.op) && !["host", "admin"].includes(body.role)) {
     throw new UserError("Choose Host or Admin");
   }
-  return accountResult(await db(body.op === "delete" ? "delete_question" : "admin", body));
+  const fn = body.op === "delete" ? "delete_question" : ["save", "import"].includes(body.op) ? "admin_questions" : "admin";
+  return withLinks(accountResult(await db(fn, body)));
 }
 
 /** Loading many questions from a spreadsheet, for hosts and admins. `check` says what would happen without saving. */
@@ -332,13 +379,22 @@ async function bulk(body: Any) {
 
   const text = String(body.text || "");
   if (text.length > 400_000) throw new UserError("That is too much at once. Split it into smaller files");
-  const { questions, problems, few } = readQuestions(text);
+  const read = readQuestions(text);
+  const { problems, few } = read;
+  const pictures = [...new Set(read.questions.map((q: Any) => q.picture).filter(Boolean))];
+  let questions: Any[] = read.questions;
+  if (args.op === "load") {
+    // Each file name becomes the stored picture. A question whose picture didn't come is left out.
+    const stored = (name: string) => PICTURE.test(body.pictures?.[name]) ? body.pictures[name] : null;
+    questions = questions.map((q) => q.picture ? { ...q, picture: stored(q.picture), wanted: true } : q)
+      .filter((q) => q.picture || !q.wanted);
+  }
   if (args.op === "load") {
     if (!args.category) throw new UserError("Give the questions a category first");
     if (!questions.length) throw new UserError("There are no questions to load");
   }
   const result = accountResult(await db("bulk_questions", { ...args, questions }));
-  return { ...result, problems: problems.slice(0, 50), problemCount: problems.length, few, example: questions[0] || null };
+  return { ...result, problems: problems.slice(0, 50), problemCount: problems.length, few, pictures, example: questions[0] || null };
 }
 
 function reply(body: unknown) {

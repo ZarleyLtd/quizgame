@@ -7,6 +7,7 @@
   var root = document.getElementById('app');
   var text = '';      // what was chosen or pasted
   var category = '';
+  var files = {};     // chosen pictures, by file name in small letters
 
   function api(op, body) {
     var full = { token: Account.token(), op: op };
@@ -37,13 +38,15 @@
   function home(r) {
     var file = el('input');
     file.type = 'file';
-    file.accept = '.csv,.tsv,.tab,.txt,text/csv,text/tab-separated-values,text/plain';
+    file.accept = '.csv,.tsv,.tab,.txt,text/csv,text/tab-separated-values,text/plain,image/*';
+    file.multiple = true;
     file.hidden = true;
     var choose = button('Choose a file', '', function () { file.click(); });
     file.onchange = function () {
-      var chosen = file.files[0];
+      var sheets = keepPictures(file.files);
       file.value = ''; // so that the same file can be chosen again
-      if (!chosen) return;
+      if (sheets.length !== 1) return problem(choose)(new Error(sheets.length ? 'Choose one spreadsheet at a time' : 'Choose the spreadsheet too'));
+      var chosen = sheets[0];
       if (/\.(xlsx?|ods|numbers)$/i.test(chosen.name)) return problem(choose)(new Error('Save the spreadsheet as CSV first, then choose that file'));
       category = category || chosen.name.replace(/\.[^.]*$/, '').replace(/[_-]+/g, ' ').slice(0, 30).trim();
       read(chosen).then(function (t) { check(t, choose); }, function () { problem(choose)(new Error('Couldn\'t read that file')); });
@@ -69,9 +72,19 @@
       el('ul', '',
         el('li', '', 'Fake answers are optional, up to 10. The game uses them when players haven\'t made up enough of their own.'),
         el('li', '', 'Quick quiz only uses questions with at least 3 fake answers.'),
+        el('li', '', 'To add a picture, put its file name, such as cake.jpg, in any column after the real answer. Then choose the sheet and its pictures together.'),
         el('li', '', 'Questions can be up to 120 characters, and answers up to 60.')),
       el('p', 'hint', 'In Google Sheets, choose File, Download, then Comma separated values (.csv).'),
       choose, file, form, sets(r.sets));
+  }
+
+  /** Remembers any pictures among the chosen files, and returns the others. */
+  function keepPictures(list) {
+    return Array.prototype.slice.call(list).filter(function (f) {
+      if (!Picture.isPicture(f)) return true;
+      files[f.name.toLowerCase()] = f;
+      return false;
+    });
   }
 
   /** Spreadsheet programs on Windows may save in an older format than UTF-8. */
@@ -112,6 +125,18 @@
     var skipped = r.skipped ? el('p', '', Dom.plural(r.skipped, 'question is', 'questions are') + ' already in the library, so ' + (r.skipped === 1 ? 'it stays' : 'they stay') + ' as before.') : null;
     if (!ready) return page(el('p', '', r.skipped || r.problemCount ? 'There is nothing new to load.' : 'There are no questions in that.'), skipped, problems, back);
 
+    var missing = r.pictures.filter(function (name) { return !files[name]; });
+    var more = el('input');
+    more.type = 'file';
+    more.accept = 'image/*';
+    more.multiple = true;
+    more.hidden = true;
+    more.onchange = function () { keepPictures(more.files); review(r); };
+    var pictures = !r.pictures.length ? null : [
+      el('p', '', missing.length ? (r.pictures.length - missing.length) + ' of ' + Dom.plural(r.pictures.length, 'picture') + ' chosen.' : Dom.plural(r.pictures.length, 'picture') + ' chosen.'),
+      missing.length ? [el('p', 'flag', 'Still needed: ' + missing.slice(0, 10).join(', ') + (missing.length > 10 ? ' and ' + (missing.length - 10) + ' more' : '') + '. Questions are left out if their picture is missing.'),
+        button('Choose pictures', 'quiet', function () { more.click(); }), more] : null];
+
     var input = el('input');
     input.id = 'category';
     input.maxLength = 30;
@@ -119,28 +144,46 @@
     input.value = category;
     var label = el('label', '', 'Category, for example Christmas 2026');
     label.htmlFor = 'category';
-    var go = el('button', 'big', 'Load ' + Dom.plural(ready, 'question'));
+    var loadLabel = missing.length ? 'Load the questions' : 'Load ' + Dom.plural(ready, 'question');
+    var go = el('button', 'big', loadLabel);
     var form = el('form', '', label, input, el('p', 'hint', 'To play only these questions, choose this category in the game\'s settings.'), go);
     form.onsubmit = function (event) {
       event.preventDefault();
       category = input.value.trim();
       if (!category) return BriefMessage.show('Type a category first', go, { durationMs: 1800 });
       go.disabled = true;
-      api('load', { text: text, category: category }).then(function (done) {
+      sendPictures(r.pictures.filter(function (name) { return files[name]; }), go).then(function (stored) {
+        go.textContent = 'Loading…';
+        return api('load', { text: text, category: category, pictures: stored });
+      }).then(function (done) {
         text = category = '';
+        files = {};
         home(done);
         BriefMessage.show(Dom.plural(done.added + done.updated, 'question') + ' loaded', null, { durationMs: 2000 });
       }, function (e) {
         go.disabled = false;
+        go.textContent = loadLabel;
         problem(go)(e);
       });
     };
     var e = r.example;
-    page(el('p', '', el('strong', '', Dom.plural(ready, 'question') + ' ready to load.'), r.updated ? ' ' + r.updated + ' of them replace ones you loaded before.' : ''), skipped,
+    page(el('p', '', el('strong', '', Dom.plural(ready, 'question') + ' ready to load.'), r.updated ? ' ' + r.updated + ' of them replace ones you loaded before.' : ''), skipped, pictures,
       el('div', 'secret', el('p', 'hint', 'Check that the columns are right. The first one is:'), el('p', '', e.text),
         el('p', '', 'Real answer: ', el('strong', '', e.answer)), el('p', '', 'Fake answers: ' + (e.samples.join(', ') || 'none'))),
       r.few ? el('p', 'hint', Dom.plural(r.few, 'question has', 'questions have') + ' fewer than 3 fake answers, so Quick quiz won\'t use ' + (r.few === 1 ? 'it.' : 'them.')) : null,
       form, back, problems);
+  }
+
+  /** Sends the pictures one by one. Any already sent are remembered, in case one fails and the person tries again. */
+  function sendPictures(names, go) {
+    var stored = {};
+    return names.reduce(function (before, name, i) {
+      return before.then(function () {
+        var file = files[name];
+        go.textContent = 'Adding picture ' + (i + 1) + ' of ' + names.length + '…';
+        return file.stored || Picture.send(file, { token: Account.token() });
+      }).then(function (path) { stored[name] = files[name].stored = path; });
+    }, Promise.resolve()).then(function () { return stored; });
   }
 
   function open() {

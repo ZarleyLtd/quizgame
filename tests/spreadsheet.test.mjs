@@ -28,3 +28,9 @@ test('problems name the row in the sheet, and the other rows still load', () => 
   assert.equal(many.questions.length, 0);
   assert.equal(many.problems.length, 1);
 });
+
+test('a picture file name is not a wrong answer', () => {
+  const [q, r] = readQuestions('Who is this?\tA test robot\tCake.JPG\tA kettle\tA hat\nPlain?\tYes\tNo').questions;
+  assert.deepEqual([q.picture, q.samples], ['cake.jpg', ['A kettle', 'A hat']]);
+  assert.equal(r.picture, null);
+});

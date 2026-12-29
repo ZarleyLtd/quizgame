@@ -20,6 +20,7 @@
   var askedScene = '';  // the question last introduced
   var TALLY_MS = 4000;  // how long the final scores add up before the winner is announced
   var tally = {};
+  var pictureNode = null;
   var typing = null;    // the question being typed out
   var voiceProblem = '';
 
@@ -74,6 +75,24 @@
       host() ? null : el('span', 'double', 'Needs a host'),
       el('span', 'room', 'Room ' + view.code),
       clockNode);
+  }
+
+  /** The question's picture, or nothing. The same node is used each time, so that it doesn't flicker when redrawn. */
+  function picture() {
+    var url = view.question.picture;
+    if (!url) return null;
+    if (!pictureNode || pictureNode.url !== url) {
+      pictureNode = el('div', 'picture');
+      pictureNode.url = url;
+      pictureNode.style.backgroundImage = 'url("' + url + '")';
+    }
+    return pictureNode;
+  }
+
+  /** Puts the picture, if there is one, beside everything below the question. */
+  function beside(parts) {
+    var side = picture();
+    return side ? [parts[0], parts[1], el('div', 'split', el('div', 'main', parts.slice(2)), side)] : parts;
   }
 
   /* ---------- Stages ---------- */
@@ -153,11 +172,11 @@
   function write(at) {
     var asking = at.step === 'ask' ? ' unseen' : '';
     var done = view.progress.done;
+    var side = picture();
+    var middle = el('div', 'middle', question('question'), el('p', 'lead' + asking, 'Make up an answer that sounds true'));
     return [
       header(true),
-      el('div', 'middle',
-        question('question'),
-        el('p', 'lead' + asking, 'Make up an answer that sounds true')),
+      side ? el('div', 'split asking', el('div', 'main', middle), side) : middle,
       el('div', 'chips small', view.players.filter(function (p) { return p.id !== view.sittingOut; }).map(function (p) {
         return chip(p, done.indexOf(p.id) >= 0 ? ' done' : ' waiting');
       }))
@@ -165,16 +184,16 @@
   }
 
   function vote(at) {
-    var size = view.question.text.length > 80 ? 'lengthy' : '';
-    if (at.step === 'ask') return [header(true), isQuick() ? question(size) : el('h2', size, view.question.text)];
-    return [
+    var size = view.question.text.length > 80 || view.question.picture ? 'lengthy' : '';
+    if (at.step === 'ask') return beside([header(true), isQuick() ? question(size) : el('h2', size, view.question.text)]);
+    return beside([
       header(true),
       el('h2', size, view.question.text),
       el('ul', 'answers' + (view.options.length > 6 ? '' : ' roomy'), view.options.map(function (o) {
         return el('li', o.text.length > 32 ? 'long' : '', o.text);
       })),
       el('p', 'progress', (isQuick() ? '' : 'Which one is true?  ') + view.progress.done.length + ' of ' + view.progress.expected + (isQuick() ? ' have answered' : ' have voted'))
-    ];
+    ]);
   }
 
   function optionByKey(key) {
@@ -204,7 +223,7 @@
   /** Quick quiz: every answer at once, with who chose it. */
   function quickReveal(done) {
     var truth = view.reveal.options.filter(function (o) { return o.kind === 'truth'; })[0];
-    return [
+    return beside([
       header(false),
       el('h2', 'faded', view.question.text),
       el('ul', 'answers roomy results', view.reveal.options.map(function (o) {
@@ -212,7 +231,7 @@
           !done ? null : o.voters.length ? el('small', '', nameList(o.voters, 6)) : o === truth ? el('small', '', 'Nobody got it right!') : null);
       })),
       done && view.reveal.fact ? el('p', 'fact', view.reveal.fact) : null
-    ];
+    ]);
   }
 
   function reveal() {
@@ -220,24 +239,24 @@
     if (isQuick()) return quickReveal(at.step === 'truth');
     var r = view.reveal;
     var parts = [header(false), el('h2', 'faded', view.question.text)];
-    if (at.step === 'intro') return parts.concat(el('p', 'middle lead', 'Who fell for what?'));
+    if (at.step === 'intro') return beside(parts.concat(el('p', 'middle lead', 'Who fell for what?')));
     if (at.step !== 'truth') {
       var lie = optionByKey(r.steps[at.step]);
-      return parts.concat(el('div', 'middle',
+      return beside(parts.concat(el('div', 'middle',
         el('p', 'card', lie.text),
         el('p', 'lead', 'fooled ' + nameList(lie.voters)),
-        el('p', 'byline' + (at.author ? '' : ' unseen'), byline(lie))));
+        el('p', 'byline' + (at.author ? '' : ' unseen'), byline(lie)))));
     }
     var truth = r.options.filter(function (o) { return o.kind === 'truth'; })[0];
     var quiet = r.options.filter(function (o) { return o.kind === 'player' && !o.voters.length; });
-    return parts.concat(el('div', 'middle',
+    return beside(parts.concat(el('div', 'middle',
       el('p', 'lead', 'The truth is'),
       el('p', 'card truth', truth.text),
       el('p', 'lead', truth.voters.length ? nameList(truth.voters) + ' got it right' : 'Nobody got it right!'),
       r.fact ? el('p', 'fact', r.fact) : null,
       at.all && quiet.length ? el('p', 'quiet', 'Fooled nobody:  ' + quiet.map(function (o) {
         return o.text + ' (' + names(o.authors).join(', ') + ')';
-      }).join(',  ')) : null));
+      }).join(',  ')) : null)));
   }
 
   /** Remembers a row's scores for animateBoards. Players have an id; teams have a number. */

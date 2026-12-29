@@ -6,6 +6,9 @@ const MAX_FACT = 120;
 const MIN_SAMPLES = 3;
 const MAX_SAMPLES = 5;
 
+/** The name a stored picture is given. */
+export const PICTURE = /^[0-9a-f-]{36}\.jpg$/;
+
 const tidy = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
 
 function lines(list, most) {
@@ -21,6 +24,7 @@ export function checkQuestion(input, { min = MIN_SAMPLES, max = MAX_SAMPLES } = 
     accepted: lines(input?.accepted, 10),
     samples: lines(input?.samples, max),
     fact: tidy(input?.fact) || null,
+    picture: PICTURE.test(input?.picture) ? input.picture : null,
   };
   const { text, answer, accepted, samples, fact } = question;
   if (!normalise(text)) return { problem: 'Type the question first' };

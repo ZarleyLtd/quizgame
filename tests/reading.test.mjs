@@ -61,3 +61,11 @@ test('no voices, whatever a game has saved, while they are switched off', () => 
   assert.equal(Date.parse(S.openQuestion(s, Q, now).game.deadline) - now, 60000 + 65 * Q.text.length, 'no wait for a voice');
   assert.equal(S.tvView(snap('write', { read: 'tv' }), now).speech, undefined);
 });
+
+test('screens get the picture link kept with the round', () => {
+  assert.equal(S.openQuestion(snap('lobby', {}), { ...Q, pictureUrl: 'https://x/1.jpg' }, now).new_round.picture_url, 'https://x/1.jpg');
+  const s = snap('write', {});
+  s.round.picture_url = 'https://x/1.jpg';
+  assert.equal(S.tvView(s, now).question.picture, 'https://x/1.jpg');
+  assert.equal(S.playerView(s, people[1], now).question.picture, 'https://x/1.jpg');
+});

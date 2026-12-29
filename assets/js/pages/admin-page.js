@@ -81,10 +81,10 @@
   function item(q) {
     var shown = open[q.id];
     return el('li', q.active ? '' : 'off',
-      el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category + (q.loaded_by ? ' · loaded by ' + q.loaded_by : '')) + ' · used ' + Dom.plural(q.times_used, 'time') + (q.active ? '' : ' · switched off')),
+      el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category + (q.loaded_by ? ' · loaded by ' + q.loaded_by : '')) + ' · used ' + Dom.plural(q.times_used, 'time') + (q.picture ? ' · has a picture' : '') + (q.active ? '' : ' · switched off')),
       el('p', '', q.text),
       q.flags.length ? el('p', 'flag', 'Reported: ' + q.flags.join(', ')) : null,
-      shown ? el('div', 'secret', el('p', '', 'Answer: ', el('strong', '', q.answer)), el('p', '', 'Samples: ' + q.samples.join(', ')),
+      shown ? el('div', 'secret', q.pictureUrl ? shownPicture(q) : null, el('p', '', 'Answer: ', el('strong', '', q.answer)), el('p', '', 'Samples: ' + q.samples.join(', ')),
         q.fact ? el('p', '', q.fact) : null, q.source_url ? source(q.source_url) : null) : null,
       el('div', 'tools',
         button(shown ? 'Hide' : 'Show', 'quiet', function () { open[q.id] = !shown; draw(); }),
@@ -92,6 +92,13 @@
         q.flags.length ? button('It\'s fine', 'quiet', function (b) { api('resolve', { id: q.id }).then(load, problem(b)); }) : null,
         button(q.active ? 'Switch off' : 'Switch on', 'quiet', function (b) { api('active', { id: q.id, active: !q.active }).then(load, problem(b)); }),
         button('Delete', 'quiet', function (b) { remove(q, b); })));
+  }
+
+  function shownPicture(q) {
+    var img = el('img', 'picture');
+    img.src = q.pictureUrl;
+    img.alt = 'The picture for this question';
+    return img;
   }
 
   function remove(q, anchor) {
@@ -125,7 +132,8 @@
       return fields[key].value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
     }
     var save = el('button', '', 'Save');
-    var form = el('form', '', field('text', 'Question', q.text, 3), field('answer', 'Real answer', q.answer),
+    var picture = Picture.picker(q, { token: Account.token() }, problem);
+    var form = el('form', '', field('text', 'Question', q.text, 3), picture.node, field('answer', 'Real answer', q.answer),
       field('accepted', 'Other ways to say it, one per line', q.accepted.join('\n'), 3),
       field('samples', 'Sample wrong answers, one per line (3 to 5)', q.samples.join('\n'), 5),
       field('category', 'Category', q.category), field('fact', 'Fact to show at the reveal (optional)', q.fact, 2),
@@ -133,9 +141,10 @@
     form.onsubmit = function (event) {
       event.preventDefault();
       var next = {
-        id: q.id, text: fields.text.value.trim(), answer: fields.answer.value.trim(), accepted: lines('accepted'), samples: lines('samples'),
+        id: q.id, picture: picture.value(), text: fields.text.value.trim(), answer: fields.answer.value.trim(), accepted: lines('accepted'), samples: lines('samples'),
         category: fields.category.value.trim() || 'General', fact: fields.fact.value.trim() || null, source_url: fields.source_url.value.trim() || null
       };
+      if (picture.busy()) return BriefMessage.show('The picture is still being added', save, { durationMs: 1800 });
       if (!next.text || !next.answer || next.samples.length < 3) {
         return BriefMessage.show('It needs a question, an answer and at least 3 wrong answers', save, { durationMs: 2500, multiline: true });
       }
@@ -264,6 +273,7 @@
   function showBackup() {
     page('Download a backup', [
       el('p', '', 'This saves every question and answer, including family ones, in a file on this device.'),
+      el('p', '', 'Pictures aren\'t in the file. A picture question can be restored only while its picture is still stored, which may be as little as a day after the question is deleted.'),
       el('p', '', 'Keep the file private, and don\'t open it if you want to play.'),
       button('Download', '', function (b) { api('list').then(function (r) { save(r.questions); }, problem(b)); })]);
   }
@@ -304,6 +314,7 @@
         el('li', '', 'Only questions that aren\'t here already are added. Nothing here is changed or removed.'),
         el('li', '', 'Questions you have deleted since the backup come back.'),
         el('li', '', 'If you have changed the wording of a question since, the old version is added as well.'),
+        el('li', '', 'Picture questions are added only if their picture is still stored.'),
         el('li', '', 'Family questions are added only if that family is still set up.')),
       choose, file, result]);
     window.scrollTo(0, 0);
