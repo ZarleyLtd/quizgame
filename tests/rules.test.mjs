@@ -158,7 +158,7 @@ test('quick quiz: no writing, sample answers only, nothing leaks, no fooling poi
   assert.deepEqual(S.playerView(s, s.players[0], now).evenCounts, []);
   s = apply(s, S.openQuestion(s, Q, now));
   assert.equal(s.game.stage, 'vote');
-  assert.equal(Date.parse(s.game.deadline), now + 30000);
+  assert.equal(Date.parse(s.game.deadline), now + 30000 + S.timeline(S.settingsOf(s), 'vote', Q.text, []).start);
   const views = [S.tvView(s, now), S.playerView(s, s.players[1], now)];
   for (const v of views) assert.equal(v.options.length, 5);
   assert.ok(!/"kind"|author|secret fact/i.test(JSON.stringify(views)));

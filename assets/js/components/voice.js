@@ -24,11 +24,13 @@
     speech.cancel();
   }
 
-  /** Reads the parts in order. onFail(reason) runs if the browser refuses or stays silent. */
-  function say(parts, onFail) {
+  /** Reads the parts in order. onFail(reason) runs if the browser refuses or stays silent. `after` waits for anything being read. */
+  function say(parts, onFail, after) {
     if (!able()) return onFail && onFail('unsupported');
-    stop();
-    var job = current = { list: [], timer: 0 };
+    if (!after) stop();
+    var before = after ? current : null;
+    if (before) clearTimeout(before.timer);
+    var job = current = { list: [], timer: 0, before: before };
     var voice = pickVoice();
     function fail(reason) {
       if (current !== job) return; // stopped, or something newer is being read
@@ -43,8 +45,32 @@
       u.onerror = function (e) { fail(e.error); };
       return u;
     });
-    job.timer = setTimeout(function () { fail('silent'); }, START_WAIT_MS);
+    if (!before) job.timer = setTimeout(function () { fail('silent'); }, START_WAIT_MS);
     job.list.forEach(function (u) { speech.speak(u); });
+  }
+
+  var following = null; // the stage being followed, and which parts of it have been read
+
+  /**
+   * Reads a stage's question and answers when their time comes. Called often, with the time on the server's clock.
+   * After a reload partway through, what has already gone by isn't read again.
+   */
+  function follow(view, now) {
+    var stage = [view.code, view.gameNo, view.roundNo, view.stage].join(' ');
+    if (!following || following.stage !== stage) {
+      if (following) stop();
+      following = { stage: stage };
+    }
+    if (view.paused) return stop();
+    if (!view.speech) return;
+    due('question', view.questionAt);
+    due('answers', view.answersAt);
+
+    function due(part, at) {
+      if (!view.speech[part] || following[part] || now < at) return;
+      following[part] = true;
+      if (now - at < 3000) global.Voice.say(view.speech[part], null, true);
+    }
   }
 
   /** iPhones speak only after something has been spoken during a tap. */
@@ -54,5 +80,5 @@
 
   if (able()) speech.getVoices(); // the list often arrives a moment after it is first asked for
 
-  global.Voice = { say: say, stop: stop, unlock: unlock };
+  global.Voice = { say: say, stop: stop, follow: follow, unlock: unlock };
 })(window);

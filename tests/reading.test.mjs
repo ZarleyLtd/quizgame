@@ -11,12 +11,23 @@ const snap = (stage, settings, options) => ({
   players: people, round: { options }, question: Q, answers: [], votes: [], categories: [],
 });
 
-test('the timer starts after the reading, and is unchanged when nothing is read', () => {
+test('the timer starts once the question has been asked', () => {
+  const plain = { phrases: false, teleprinter: false };
   const start = (settings) => Date.parse(S.openQuestion(snap('lobby', settings), Q, now).game.deadline) - now;
-  assert.equal(start({}), 60000);
-  assert.ok(start({ read: 'tv' }) > 65000);
-  assert.ok(start({ read: 'phone', mode: 'quick' }) > start({ read: 'phone' }) - 30000 + 1000, 'quick quiz reads the answers too');
+  assert.equal(start(plain), 60000, 'no wait when the extras are off');
+  assert.equal(start({ ...plain, teleprinter: true }), 60000 + 65 * Q.text.length);
+  assert.equal(start({}), 60000 + S.PHRASE_MS + 65 * Q.text.length);
+  assert.ok(start({ read: 'tv' }) > start({}), 'reading takes longer than typing');
   assert.equal(S.openQuestion(snap('lobby', { read: 'tv', writeSecs: 0 }), Q, now).game.deadline, null);
+});
+
+test('answers follow the question after a pause, then the timer starts', () => {
+  const options = [{ text: 'ONE' }, { text: 'TWO' }];
+  const at = (settings, stage) => S.timeline({ ...R.DEFAULT_SETTINGS, ...settings }, stage, 'x'.repeat(100), options);
+  assert.deepEqual(at({}, 'vote'), { question: 0, answers: 1800, start: 1800 }, 'bluff: the question has been seen');
+  assert.deepEqual(at({ mode: 'quick' }, 'vote'), { question: 2600, answers: 10900, start: 10900 });
+  assert.ok(at({ read: 'phone' }, 'vote').start > 1800, 'time to read the answers');
+  assert.deepEqual(at({ phrases: false, teleprinter: false }, 'vote'), { question: 0, answers: 0, start: 0 });
 });
 
 test('only the chosen screen reads, and nothing gives the truth away', () => {
@@ -26,13 +37,13 @@ test('only the chosen screen reads, and nothing gives the truth away', () => {
   assert.equal(S.tvView(vote('phone'), now).speech, undefined);
   assert.equal(S.playerView(vote('phone'), people[1], now).speech, undefined, 'only the host');
   const read = S.playerView(vote('phone'), people[0], now).speech;
-  assert.deepEqual(read, options.map((o) => o.text.toLowerCase()), 'same order as the TV');
-  assert.deepEqual(S.tvView(snap('write', { read: 'tv' }), now).speech, ['The test  blank  is what?']);
+  assert.deepEqual(read.answers, options.map((o) => o.text.toLowerCase()), 'same order as the TV');
+  assert.deepEqual(S.tvView(snap('write', { read: 'tv' }), now).speech, { question: ['The test  blank  is what?'], answers: null });
 });
 
 test('sound and reading can change during a game', () => {
-  const s = R.mergeSettings({}, { sound: false, read: 'phone' }, true);
-  assert.equal(s.sound, false);
+  const s = R.mergeSettings({}, { sound: false, phrases: false, teleprinter: false, read: 'phone' }, true);
+  assert.deepEqual([s.sound, s.phrases, s.teleprinter], [false, false, false]);
   assert.equal(s.read, 'phone');
   assert.equal(R.mergeSettings(s, { read: 'radio' }).read, 'phone');
 });

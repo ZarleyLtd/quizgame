@@ -13,12 +13,12 @@
   var stageKey = '';
   var sections = {};
   var draft = '';
+  var waiting = false;   // for the TV to ask the question
   var chosen = null;     // the vote being sent
   var moreOpen = false;
   var menuOpen = false;
   var familyOpen = false;
   var claimed = '';      // the family this phone has already been matched to
-  var speaking = '';     // the question and stage last read aloud
   var hostLine = null;   // on the join form: whether this phone can host
 
   /* ---------- Talking to the server ---------- */
@@ -146,11 +146,19 @@
   /** This player set the question, so they take no part in it. */
   function sittingOut() { return view.sittingOut === view.me.id; }
 
+  /** The TV is still asking the question, or about to show the answers. Phones wait, so that everyone looks up. */
+  function tvFirst() {
+    return sync.now() < (view.stage === 'write' ? view.startAt : view.stage === 'vote' ? view.answersAt : 0);
+  }
+
+  function lookUp() { section('look', 0, function () { return el('p', 'watch', 'Watch the TV'); }); }
+
   function revealed() { return view.stage !== 'reveal' || sync.now() >= view.reveal.endsAt; }
 
   function onView(next) {
     view = next;
-    var key = [view.gameNo, view.roundNo, view.stage].join();
+    waiting = tvFirst();
+    var key = [view.gameNo, view.roundNo, view.stage, tvFirst()].join();
     if (key !== stageKey) {
       stageKey = key;
       sections = {};
@@ -159,10 +167,11 @@
       Dom.clear(root);
       ConfirmDialog.close();
       window.scrollTo(0, 0);
-      if (view.stage === (isQuick() ? 'vote' : 'write') && navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+      if (!tvFirst() && view.stage === (isQuick() ? 'vote' : 'write') && navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
     }
     draw();
-    readAloud();
+    Voice.follow(view, sync.now());
+    keepAwake();
     claimOwn();
     Brand.greet('play', view.code + ' ' + view.gameNo);
   }
@@ -177,7 +186,7 @@
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.read,
+    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
@@ -186,9 +195,9 @@
     var part = sections.clock;
     if (!view || !part) return;
     var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
-    var listening = !view.paused && sync.now() < view.listenUntil;
-    part.node.firstChild.textContent = view.paused ? 'Paused' : listening ? 'Listen' : left === null ? '' : left + ' s';
-    part.node.className = 'clock' + (left !== null && left <= 10 && !listening ? ' hurry' : '');
+    var early = !view.paused && sync.now() < view.startAt;
+    part.node.firstChild.textContent = view.paused ? 'Paused' : early ? '' : left === null ? '' : left + ' s';
+    part.node.className = 'clock' + (left !== null && left <= 10 && !early ? ' hurry' : '');
     // Send a half-finished answer rather than lose it.
     if (view.stage === 'write' && left === 0 && !view.me.answer && !sittingOut() && draft.trim() && !tick.sent) {
       tick.sent = true;
@@ -350,19 +359,7 @@
       } else Voice.stop();
       save();
     };
-    return [toggle('sound', 'Sounds on the TV'), read];
-  }
-
-  /** Reads this stage aloud, if this is the host's phone and they asked for it. */
-  function readAloud() {
-    if (!view.speech || view.paused) {
-      if (speaking && view.stage !== 'lobby') Voice.stop();
-      return;
-    }
-    if (speaking === stageKey) return;
-    speaking = stageKey;
-    if (sync.now() - view.stageAt < 6000) Voice.say(view.speech); // not after a reload partway through
-    keepAwake();
+    return [toggle('teleprinter', 'Type out the questions on the TV'), toggle('sound', 'Sounds on the TV'), toggle('phrases', 'Spoken phrases on the TV'), read];
   }
 
   /** A phone that goes to sleep stops reading. */
@@ -439,7 +436,7 @@
   var DEFAULTS = {
     mode: 'bluff', teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
-    source: 'library', reports: true, sound: true, read: 'off'
+    source: 'library', reports: true, sound: true, phrases: true, teleprinter: true, read: 'off'
   };
 
   /** Brings back the host's settings from last time, once per room. */
@@ -468,6 +465,7 @@
   }
 
   function write() {
+    if (tvFirst() && !sittingOut()) return lookUp();
     question();
     if (sittingOut()) return sitOut();
     section('answer', view.me.answer, function () {
@@ -492,6 +490,7 @@
   }
 
   function vote() {
+    if (tvFirst() && !sittingOut()) return lookUp();
     question();
     if (sittingOut()) return sitOut();
     section('options', [view.me.vote, chosen, view.options], function () {
@@ -719,7 +718,9 @@
 
   setInterval(function () {
     if (!view || !sync) return;
+    Voice.follow(view, sync.now());
     if (view.stage === 'reveal') draw(); // the result appears when the TV has finished
+    else if (waiting !== tvFirst()) onView(view);
     else tick();
   }, 250);
 

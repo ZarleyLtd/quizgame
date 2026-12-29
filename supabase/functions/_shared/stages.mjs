@@ -8,14 +8,17 @@ import {
 } from './rules.mjs';
 
 export const GRACE_MS = 1500; // lets answers sent on the last second arrive
-const REVEAL_LEAD_MS = 1000;
+const REVEAL_LEAD_MS = 2000;
 export const REVEAL_STEP_MS = 5500;
 const REVEAL_TRUTH_MS = 4000;
 const QUICK_REVEAL_MS = 1500;
-// Reading aloud: the timer allows for it, so nobody has to report when the voice has finished.
-const READ_QUESTION_MS = 9000;
-const READ_ANSWER_MS = 700;
+export const PHRASE_MS = 2600; // longer than any phrase that introduces a question
+const LETTER_MS = 65; // about 15 letters a second, a comfortable reading speed
+const PAUSE_MS = 1800; // between the question and the answers
+// Allowances for reading aloud. Nobody has to report when the voice has finished.
+const READ_START_MS = 1000;
 const READ_LETTER_MS = 75;
+const READ_ANSWER_MS = 700;
 
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -45,27 +48,37 @@ export function setterOf(snap, question = snap.question) {
   return present(snap).find((p) => p.setter_id === question.setter_id)?.id ?? null;
 }
 
-/** How long to allow for reading a stage aloud before its timer starts. */
-function readingMs(settings, stage, options) {
-  if (settings.read === 'off') return 0;
-  const answers = stage === 'vote' ? options.reduce((ms, o) => ms + READ_ANSWER_MS + o.text.length * READ_LETTER_MS, 0) : 0;
-  return answers + (stage === 'write' || settings.mode === 'quick' ? READ_QUESTION_MS : 0);
+/**
+ * When things happen in a stage, in ms from its start: the question starts to appear, the answers appear, and the
+ * timer starts. Phones wait for the TV, so that everyone looks at it. All zero if the extras are switched off.
+ */
+export function timeline(settings, stage, text, options) {
+  const reading = settings.read !== 'off';
+  const asks = stage === 'write' || settings.mode === 'quick';
+  const question = asks && settings.phrases ? PHRASE_MS : 0;
+  const asked = !asks ? 0 : question + Math.max(
+    settings.teleprinter ? text.length * LETTER_MS : 0,
+    reading ? READ_START_MS + text.length * READ_LETTER_MS : 0,
+  );
+  if (stage === 'write') return { question, answers: asked, start: asked };
+  const answers = asked + (settings.teleprinter || settings.phrases ? PAUSE_MS : 0);
+  const read = reading ? options.reduce((ms, o) => ms + READ_ANSWER_MS + o.text.length * READ_LETTER_MS, 0) : 0;
+  return { question, answers, start: answers + read };
 }
 
 /** What to read aloud. Only what the TV is showing: which answer is true is never included. */
 function speech(snap) {
   const { stage } = snap.game;
-  const settings = settingsOf(snap);
   if (stage !== 'write' && stage !== 'vote') return null;
-  return [
-    ...(stage === 'write' || settings.mode === 'quick' ? [snap.question.text.replace(/_+/g, ' blank ')] : []),
+  return {
+    question: stage === 'write' || settingsOf(snap).mode === 'quick' ? [snap.question.text.replace(/_+/g, ' blank ')] : null,
     // Some voices spell out words in capitals.
-    ...(stage === 'vote' ? snap.round.options.map((o) => o.text.toLowerCase()) : []),
-  ];
+    answers: stage === 'vote' ? snap.round.options.map((o) => o.text.toLowerCase()) : null,
+  };
 }
 
-function timed(secs, now, reading = 0) {
-  return { deadline: secs ? iso(now + reading + secs * 1000) : null, paused: false, left_ms: null };
+function timed(secs, now, lead = 0) {
+  return { deadline: secs ? iso(now + lead + secs * 1000) : null, paused: false, left_ms: null };
 }
 
 /** Number of answers and votes this patch was worked out from. The database rejects it if more arrived. */
@@ -113,7 +126,7 @@ export function openQuestion(snap, question, now, rng = Math.random) {
       stage,
       round_no: first ? 1 : snap.game.round_no + 1,
       stage_at: iso(now),
-      ...timed(quick ? settings.voteSecs : settings.writeSecs, now, readingMs(settings, stage, options)),
+      ...timed(quick ? settings.voteSecs : settings.writeSecs, now, timeline(settings, stage, question.text, options).start),
     },
     new_round: {
       question_id: question.id,
@@ -132,7 +145,7 @@ export function closeWriting(snap, now, rng = Math.random) {
   const shownIds = new Set(options.flatMap((o) => o.authors));
   return {
     seen: seen(snap),
-    game: { stage: 'vote', stage_at: iso(now), ...timed(settings.voteSecs, now, readingMs(settings, 'vote', options)) },
+    game: { stage: 'vote', stage_at: iso(now), ...timed(settings.voteSecs, now, timeline(settings, 'vote', snap.question.text, options).start) },
     round: { options },
     players: snap.players.filter((p) => shownIds.has(p.id)).map((p) => ({ id: p.id, shown: p.shown + 1 })),
   };
@@ -223,7 +236,11 @@ function common(snap, now) {
   if (game.stage === 'write' || game.stage === 'vote') {
     view.progress = progress(snap);
     view.sittingOut = setterOf(snap);
-    view.listenUntil = Date.parse(game.stage_at) + readingMs(settings, game.stage, round?.options);
+    const at = timeline(settings, game.stage, question.text, round?.options);
+    view.questionAt = view.stageAt + at.question;
+    view.answersAt = view.stageAt + at.answers;
+    view.startAt = view.stageAt + at.start;
+    view.letterMs = settings.teleprinter ? LETTER_MS : 0;
   }
   if (game.stage === 'reveal' || game.stage === 'scores') {
     view.reveal = {

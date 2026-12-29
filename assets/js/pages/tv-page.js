@@ -17,6 +17,8 @@
   var before = null;    // scores from before this question, so that the scoreboard can show what changed
   var named = '';       // the wrong answer whose author has been announced
   var lastTick = 0;
+  var askedScene = '';  // the question last introduced
+  var typing = null;    // the question being typed out
   var voiceProblem = '';
 
   function resize() {
@@ -84,6 +86,38 @@
     return parts.join('  ·  ');
   }
 
+  /** Whether the question is still being asked, or everything for this stage is on screen. */
+  function askingAt() {
+    return sync.now() < (view.stage === 'write' ? view.startAt : view.answersAt) ? { step: 'ask' } : { step: 'go' };
+  }
+
+  /** The question, typed out letter by letter. The rest is there but unseen, so the lines don't move about. */
+  function question(className) {
+    var text = view.question.text;
+    if (view.letterMs === 0 && sync.now() >= view.questionAt) return el('h2', className, text);
+    if (view.letterMs && sync.now() >= view.questionAt + text.length * view.letterMs) return el('h2', className, text);
+    typing = { text: text, shown: el('span', 'typed'), rest: el('span', 'untyped', text), count: 0 };
+    typing.node = el('h2', className + ' typing', typing.shown, typing.rest);
+    type(true);
+    return typing.node;
+  }
+
+  function type(quiet) {
+    if (!typing) return;
+    var since = sync.now() - view.questionAt;
+    var length = typing.text.length;
+    var count = since < 0 ? 0 : view.letterMs ? Math.min(length, Math.floor(since / view.letterMs)) : length;
+    if (count === typing.count) return;
+    if (!quiet && count % 2 && typing.text.charAt(count - 1) !== ' ') sound('type');
+    typing.count = count;
+    typing.shown.textContent = typing.text.slice(0, count);
+    typing.rest.textContent = typing.text.slice(count);
+    if (count === length) {
+      typing.node.className = typing.node.className.replace(' typing', '');
+      typing = null;
+    }
+  }
+
   function lobby() {
     var byJoin = view.players;
     var people;
@@ -114,23 +148,26 @@
     ];
   }
 
-  function write() {
+  function write(at) {
+    var asking = at.step === 'ask' ? ' unseen' : '';
     var done = view.progress.done;
     return [
       header(true),
       el('div', 'middle',
-        el('h2', 'question', view.question.text),
-        el('p', 'lead', 'Make up an answer that sounds true')),
+        question('question'),
+        el('p', 'lead' + asking, 'Make up an answer that sounds true')),
       el('div', 'chips small', view.players.filter(function (p) { return p.id !== view.sittingOut; }).map(function (p) {
         return chip(p, done.indexOf(p.id) >= 0 ? ' done' : ' waiting');
       }))
     ];
   }
 
-  function vote() {
+  function vote(at) {
+    var size = view.question.text.length > 80 ? 'lengthy' : '';
+    if (at.step === 'ask') return [header(true), isQuick() ? question(size) : el('h2', size, view.question.text)];
     return [
       header(true),
-      el('h2', view.question.text.length > 80 ? 'lengthy' : '', view.question.text),
+      el('h2', size, view.question.text),
       el('ul', 'answers' + (view.options.length > 6 ? '' : ' roomy'), view.options.map(function (o) {
         return el('li', o.text.length > 32 ? 'long' : '', o.text);
       })),
@@ -292,24 +329,40 @@
 
   function sound(name) { if (view.settings.sound) Sounds.play(name); }
 
-  /** Sounds, movement and reading aloud when something new comes on screen. Not when the page has only been reloaded. */
+  function phrase(group) { if (view.settings.phrases) Phrases.play(group); }
+
+  /** What to say as a question is asked. */
+  function introduction() { return isLast() ? 'last' : view.roundNo === 1 ? 'first' : 'next'; }
+
+  /** Sounds, phrases and movement when something new comes on screen. Not when the page has only been reloaded. */
   function onScene(at, reloaded) {
     var stage = view.stage;
-    Voice.stop();
-    if (stage === 'write' || stage === 'vote') {
-      rememberScores();
-      if (view.speech && !view.paused && sync.now() - view.stageAt < 6000) {
-        setTimeout(function (was) { if (scene === was && !view.paused) Voice.say(view.speech, function () {}); }, 800, scene);
-      }
-    }
+    var asks = stage === 'write' || (stage === 'vote' && isQuick());
+    if (stage === 'write' || stage === 'vote') rememberScores();
     if (reloaded) return;
     if (stage === 'scores' || stage === 'final') animateBoards();
     if (stage === 'final' && view.players.length && view.players[0].score) confetti();
-    if (stage === 'reveal') {
-      if (at.step === 'truth') sound('truth');
-      else if (at.step !== 'intro') sound('lie');
-    } else if (stage !== 'lobby') {
-      sound({ write: 'question', vote: 'vote', scores: 'scores', final: 'winner' }[stage]);
+
+    if (stage === 'write' || stage === 'vote') {
+      if (at.step === 'ask' || askedScene !== view.gameNo + ' ' + view.roundNo + ' ' + stage) {
+        askedScene = view.gameNo + ' ' + view.roundNo + ' ' + stage;
+        sound(asks ? 'question' : 'vote');
+        phrase(asks ? introduction() : 'vote');
+      }
+      if (at.step === 'go') {
+        if (asks && stage === 'vote') sound('vote');
+        // Not over the top of a voice that is reading.
+        if (asks && view.settings.read === 'off') phrase(stage === 'write' ? 'write' : 'choose');
+      }
+    } else if (stage === 'reveal') {
+      if (at.step === 'intro') phrase(isQuick() ? 'answer' : 'reveal');
+      else sound(at.step === 'truth' ? 'truth' : 'lie');
+    } else if (stage === 'scores') {
+      sound('scores');
+      phrase('scores');
+    } else if (stage === 'final') {
+      sound('winner');
+      setTimeout(function () { if (view.stage === 'final') phrase('end'); }, 3200);
     }
   }
 
@@ -327,7 +380,7 @@
   /** Redraws only when something visible has changed. */
   function draw() {
     if (!view) return;
-    var at = view.stage === 'reveal' ? revealAt() : { step: '' };
+    var at = view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' ? askingAt() : { step: '' };
     var looks = JSON.stringify([view, at, voiceProblem], function (k, v) {
       return k === 'now' || k === 'version' ? undefined : v;
     });
@@ -341,23 +394,26 @@
       var known = Object.keys(seen).length;
       var naming = !isNew && at.author && named !== scene;
       if (naming) named = scene;
+      typing = null;
       Dom.clear(root);
       root.className = 'screen stage-' + view.stage + (isNew ? ' enter' : naming ? ' named' : '');
       brand.className = 'brand at-' + view.stage;
-      STAGES[view.stage]().forEach(function (node) { if (node) root.appendChild(node); });
+      STAGES[view.stage](at).forEach(function (node) { if (node) root.appendChild(node); });
       if (isNew) onScene(at, !last);
       else if (naming) sound('author');
       else if (view.stage === 'lobby' && Object.keys(seen).length > known) sound('join');
     }
-    if (view.paused) Voice.stop();
-    soundButton.hidden = !(view.stage === 'lobby' && view.settings.sound && Sounds.blocked());
+    Voice.follow(view, sync.now());
+    if (view.settings.phrases) Phrases.load();
+    soundButton.hidden = !(view.stage === 'lobby' && (view.settings.sound || view.settings.phrases) && Sounds.blocked());
     if (clockNode) {
       var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
-      var listening = !view.paused && sync.now() < view.listenUntil;
-      clockNode.textContent = view.paused ? 'Paused' : listening ? 'Listen' : left === null ? '' : left;
-      if (!view.paused && !listening && left && left <= 5 && left !== lastTick) sound('tick');
+      var waiting = !view.paused && sync.now() < view.startAt;
+      clockNode.textContent = view.paused ? 'Paused' : waiting ? (view.speech || view.settings.read === 'phone' ? 'Listen' : '') : left === null ? '' : left;
+      if (!view.paused && !waiting && left && left <= 5 && left !== lastTick) sound('tick');
+      if (!view.paused && !waiting && left === 10 && left !== lastTick) phrase('hurry');
       lastTick = left;
-      clockNode.className = 'clock' + (left !== null && left <= 10 && !view.paused && !listening ? ' hurry' : '');
+      clockNode.className = 'clock' + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
     }
   }
 
@@ -387,6 +443,7 @@
       }
     });
     setInterval(draw, 200);
+    setInterval(function () { type(); }, 50);
   }
 
   function newRoom() {

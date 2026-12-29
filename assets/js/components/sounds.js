@@ -11,6 +11,7 @@
     join: [[660, 0, 0.12, 0.2], [880, 0.09, 0.2, 0.2]],
     question: [[392, 0, 0.3, 0.2], [523, 0.12, 0.3, 0.2], [659, 0.24, 0.5, 0.2]],
     vote: [[523, 0, 0.2, 0.2], [784, 0.14, 0.4, 0.2]],
+    type: [[1900, 0, 0.025, 0.035, 'square']],
     tick: [[1000, 0, 0.06, 0.12]],
     lie: [[330, 0, 0.55, 0.12, 'sawtooth', 165]],
     author: [[700, 0, 0.1, 0.18], [930, 0.09, 0.2, 0.18]],
@@ -47,5 +48,5 @@
   document.addEventListener('click', allow);
   document.addEventListener('keydown', allow);
 
-  global.Sounds = { play: play, blocked: blocked };
+  global.Sounds = { play: play, blocked: blocked, context: audio };
 })(window);

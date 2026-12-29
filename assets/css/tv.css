@@ -163,7 +163,7 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .card { margin: 1rem 0; padding: 1.8rem 4rem; border-radius: 1.4rem; background: #ffd23f; color: #24123a; font-size: 4.6rem; font-weight: 700; line-height: 1.1; }
 .card.truth { background: #7ee2a8; }
 .byline { margin: 1rem 0; color: #ffd23f; font-size: 3rem; font-weight: 700; opacity: 1; transition: opacity 0.4s; }
-.byline.unseen { opacity: 0; }
+.byline.unseen { visibility: visible; opacity: 0; }
 .fact { max-width: 70rem; margin: 1.4rem 0 0; font-size: 2.2rem; }
 .quiet { max-width: 86rem; margin: 1.6rem 0 0; color: #cbbbe0; font-size: 1.6rem; }
 
@@ -182,6 +182,10 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .best h3 { margin: 0; color: #cbbbe0; font-size: 2rem; }
 .best li { font-size: 2rem; }
 
+.untyped, .unseen { visibility: hidden; }
+.typing .typed { position: relative; }
+.typing .typed::after { content: ""; position: absolute; width: 0.5em; height: 0.95em; margin: 0.12em 0 0 0.08em; background: #ffd23f; }
+
 #full { position: fixed; right: 2rem; bottom: 2rem; margin: 0; }
 #trouble { position: fixed; bottom: 0; left: 0; margin: 0; padding: 0.6rem 2rem; background: #ff8080; color: #24123a; font-size: 1.8rem; font-weight: 700; }
 #sound { position: fixed; top: 2.8rem; right: 3rem; margin: 0; }
@@ -195,21 +199,13 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 @keyframes fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(64rem) rotate(900deg); } }
 
 .chip.new { animation: pop 0.4s both; }
-.enter .question, .enter .winner { animation: pop 0.5s both; }
+.enter .question:not(.typing), .enter .winner { animation: pop 0.5s both; }
 .enter .middle > .lead { animation: appear 0.5s 0.6s both; }
 .enter .card { animation: pop 0.5s both; }
 .enter .card.truth { animation: pop 0.6s 0.4s both; }
 .enter .card.truth ~ p { animation: appear 0.6s 1s both; }
 .named .byline { animation: pop 0.4s both; }
 .enter .answers li { animation: rise 0.45s both; }
-.enter .answers li:nth-child(2) { animation-delay: 0.08s; }
-.enter .answers li:nth-child(3) { animation-delay: 0.16s; }
-.enter .answers li:nth-child(4) { animation-delay: 0.24s; }
-.enter .answers li:nth-child(5) { animation-delay: 0.32s; }
-.enter .answers li:nth-child(6) { animation-delay: 0.4s; }
-.enter .answers li:nth-child(7) { animation-delay: 0.48s; }
-.enter .answers li:nth-child(8) { animation-delay: 0.56s; }
-.enter .answers li:nth-child(9) { animation-delay: 0.64s; }
 .enter .answers.results li { animation: none; }
 .enter .answers.results .right { animation: pop 0.6s both; }
 
