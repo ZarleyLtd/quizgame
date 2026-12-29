@@ -25,6 +25,7 @@ const iso = (ms) => new Date(ms).toISOString();
 
 export function settingsOf(snap) {
   const settings = { ...DEFAULT_SETTINGS, ...snap.game.settings };
+  if (!VOICES.music) settings.music = false;
   if (!VOICES.phrases) settings.phrases = false;
   if (!VOICES.reading) settings.read = 'off';
   return settings;

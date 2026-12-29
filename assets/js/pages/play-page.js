@@ -186,7 +186,7 @@
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.phrases, view.settings.teleprinter, view.settings.read,
+    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
@@ -361,6 +361,7 @@
     };
     var voices = view.voices || {};
     return [toggle('teleprinter', 'Type out the questions on the TV'), toggle('sound', 'Sounds on the TV'),
+      voices.music ? toggle('music', 'Background music on the TV') : null,
       voices.phrases ? toggle('phrases', 'Spoken phrases on the TV') : null, voices.reading ? read : null].filter(Boolean);
   }
 
@@ -438,7 +439,7 @@
   var DEFAULTS = {
     mode: 'bluff', teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
-    source: 'library', reports: true, sound: true, phrases: false, teleprinter: true, read: 'off'
+    source: 'library', reports: true, sound: true, music: true, phrases: false, teleprinter: true, read: 'off'
   };
 
   /** Brings back the host's settings from last time, once per room. */

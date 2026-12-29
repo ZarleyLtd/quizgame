@@ -418,16 +418,20 @@
     }
     Voice.follow(view, sync.now());
     if (view.settings.phrases) Phrases.load();
-    soundButton.hidden = !(view.stage === 'lobby' && (view.settings.sound || view.settings.phrases) && Sounds.blocked());
+    if (view.settings.music) Music.load();
+    var music = false;
+    soundButton.hidden = !(view.stage === 'lobby' && (view.settings.sound || view.settings.music || view.settings.phrases) && Sounds.blocked());
     if (clockNode) {
       var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
       var waiting = !view.paused && sync.now() < view.startAt;
       clockNode.textContent = view.paused ? 'Paused' : waiting ? (view.speech || view.settings.read === 'phone' ? 'Listen' : '') : left === null ? '' : left;
-      if (!view.paused && !waiting && left && left <= 5 && left !== lastTick) sound('tick');
+      if (!view.paused && !waiting && left && left < 10 && left !== lastTick) sound('tick');
       if (!view.paused && !waiting && left === 10 && left !== lastTick) { sound('warning'); phrase('hurry'); }
       lastTick = left;
+      music = view.settings.music && !view.paused && !waiting && (left === null || left > 10);
       clockNode.className = 'clock' + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
     }
+    Music.want(music); // it stops for the ding-ding
   }
 
   function message(text) {

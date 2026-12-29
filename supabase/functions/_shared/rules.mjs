@@ -6,8 +6,9 @@
 /**
  * Voices are switched off: the owner found computer voices too artificial and wants sound effects only until there
  * are recorded ones. Turn `phrases` on when the recordings are in assets/audio (docs/phrases.md).
+ * Background music is off too, until there is a tune in assets/audio/music.mp3.
  */
-export const VOICES = { phrases: false, reading: false };
+export const VOICES = { phrases: false, reading: false, music: false };
 
 export const DEFAULT_SETTINGS = {
   mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   source: 'library', // or 'family': the family's own questions first. Needs a family code
   reports: true, // players can report a problem with a question
   sound: true, // sound effects on the TV
+  music: true, // on the TV while a timer runs, until ten seconds are left
   phrases: false, // short spoken phrases on the TV, such as "Enter your fake answers now!"
   teleprinter: true, // the TV types out the question, then shows the answers after a pause
   read: 'off', // or 'tv' or 'phone': what reads questions and answers aloud. 'phone' is the host's
@@ -33,7 +35,7 @@ export const DEFAULT_SETTINGS = {
 
 const CHOICES = { mode: ['bluff', 'quick'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
 /** Settings that don't affect scoring, so the host can change them during a game. */
-const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports', 'sound', 'phrases', 'teleprinter', 'read'];
+const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
