@@ -34,3 +34,9 @@ test('a picture file name is not a wrong answer', () => {
   assert.deepEqual([q.picture, q.samples], ['cake.jpg', ['A kettle', 'A hat']]);
   assert.equal(r.picture, null);
 });
+
+test('a sound file name works too, but only one file for each question', () => {
+  const { questions, problems } = readQuestions('Whose laugh?\tA test robot\tA kettle\tLaugh 1.MP3\nBoth?\tYes\ta.jpg\tb.wav');
+  assert.deepEqual([questions.length, questions[0].picture, questions[0].samples], [1, 'laugh 1.mp3', ['A kettle']]);
+  assert.deepEqual(problems, [{ row: 2, message: 'Use only one picture or sound' }]);
+});

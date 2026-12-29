@@ -142,7 +142,7 @@ Each question has:
 - the question, the true answer and any other accepted spellings
 - 3 to 5 sample wrong answers
 - a category, and an optional fact to show at the reveal
-- an optional picture
+- an optional picture or sound
 - its source: the library, or a family and the person who set it
 
 ### The library
@@ -170,6 +170,15 @@ Each question has:
 - Files are in a private storage bucket. When a question is asked, the server makes a link that works for a day, and every screen uses that same link.
 - Pictures that no question uses are deleted after a day, the next time someone adds one.
 - The backup holds the questions but not the picture files. Restoring brings back a picture question only if its picture is still stored.
+
+### Sounds
+
+- A question can have a sound of up to 10 seconds instead of a picture. It is added in the same ways, and stored, linked and tidied up like a picture.
+- **The sound plays on the TV only**, once the question has been typed out. The answers and the timer wait until it has finished, and the background music stays off while it plays.
+- The host can tap **Play the sound again** until the scores appear. The timer keeps running, but the host can pause it.
+- The sound plays even if the host has switched off the sound effects, because the question makes no sense without it.
+- The phone cuts and converts the sound before sending it. On a question form, the person chooses which part of a long recording to use. The spreadsheet loader takes the first 10 seconds. Both skip any silence at the start.
+- Clips are WAV files with one channel at 22,050 Hz, about 430 KB for 10 seconds, because TVs of any age can play those.
 
 ### Family questions
 
@@ -254,7 +263,7 @@ Hosts and admins can install the app on their home screen. `sw.js` is registered
 | `families` | Family code and private submission link |
 | `setters` | People who have sent in questions |
 | `questions` | Library and family questions, with their sample wrong answers |
-| `media` | Pictures in storage, and who added them |
+| `media` | Pictures and sounds in storage, and who added them |
 | `question_flags` | Problems reported by players |
 | `games` | Room code, all the settings, current stage and its deadline |
 | `players` | Name, secret token, team, host flag, score |

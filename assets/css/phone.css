@@ -155,4 +155,6 @@ p.place { font-size: 1.5rem; font-weight: 700; }
 .example { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .example th, .example td { padding: 0.4rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
 .example th { color: var(--soft); font-weight: 400; }
+.picture-box audio, .secret audio { display: block; width: 100%; margin: 0.75rem 0; }
+.picture-box input[type=range] { width: 100%; padding: 0; }
 .picture, .picture-box img { display: block; max-width: 100%; max-height: 40vh; margin: 0.75rem auto; border-radius: 0.75rem; }

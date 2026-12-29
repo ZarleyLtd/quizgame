@@ -98,13 +98,14 @@
       el('p', '', 'Something true, surprising and hard to guess. Family stories work very well:'),
       el('p', 'hint', '"What did Uncle Joe once leave on the roof of the car?"'),
       el('p', '', 'You can add a picture too. Old family photos are perfect: "What happened just after this was taken?"'),
+      el('p', '', 'Or add a sound of up to 10 seconds, which plays on the TV: "Whose laugh is this?"'),
       el('p', '', 'The real answer should be a few words, not a sentence.'),
       el('p', '', 'Make the wrong answers sound just as likely as the real one, and about the same length.'));
   }
 
   function item(q) {
     return el('li', '', el('p', '', q.text),
-      el('p', 'hint', (q.picture ? 'Has a picture. ' : '') + 'Answer: ' + q.answer + (q.played ? '. Already played.' : '')),
+      el('p', 'hint', (!q.picture ? '' : Picture.isSoundName(q.picture) ? 'Has a sound. ' : 'Has a picture. ') + 'Answer: ' + q.answer + (q.played ? '. Already played.' : '')),
       el('div', 'tools', button('Edit', 'quiet', function () { edit(q); }), button('Remove', 'quiet', function (b) {
         ConfirmDialog.show({ message: 'Remove this question?', confirmLabel: 'Remove', danger: true }).then(function (yes) {
           if (yes) api('remove', { id: q.id }).then(home, problem(b));
@@ -154,7 +155,7 @@
       }));
     form.onsubmit = function (event) {
       event.preventDefault();
-      if (picture.busy()) return BriefMessage.show('The picture is still being added', save, { durationMs: 1800 });
+      if (picture.busy()) return BriefMessage.show(picture.busy(), save, { durationMs: 1800 });
       save.disabled = true;
       api('save', { question: values() }).then(function (state) {
         home(state);

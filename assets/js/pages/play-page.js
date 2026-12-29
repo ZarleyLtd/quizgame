@@ -151,7 +151,7 @@
     return sync.now() < (view.stage === 'write' ? view.startAt : view.stage === 'vote' ? view.answersAt : view.stage === 'final' ? view.winnerAt : 0);
   }
 
-  function lookUp() { section('look', 0, function () { return el('p', 'watch', 'Watch the TV'); }); }
+  function lookUp() { section('look', 0, function () { return el('p', 'watch', view.question && view.question.sound ? 'Watch and listen to the TV' : 'Watch the TV'); }); }
 
   function revealed() { return view.stage !== 'reveal' || sync.now() >= view.reveal.endsAt; }
 
@@ -186,7 +186,7 @@
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
+    section('controls', [view.me.isHost, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
@@ -621,6 +621,11 @@
     });
   }
 
+  /** Whether the question has a sound that the TV has already played. */
+  function canReplay() {
+    return !!view.question && !!view.question.sound && !tvFirst() && ['write', 'vote', 'reveal'].indexOf(view.stage) >= 0;
+  }
+
   function controls() {
     var stage = view.stage;
     var host = view.me.isHost;
@@ -629,6 +634,7 @@
     if (host && (stage === 'reveal' || stage === 'scores')) {
       parts.push(button(stage === 'reveal' && !revealed() ? 'Skip ahead' : 'Next', 'big', function (b) { act(b, 'next', here()); }));
     }
+    if (host && canReplay()) parts.push(button('Play the sound again', 'quiet', function (b) { act(b, 'replay'); }));
     if (!hostPlayer()) {
       parts.push(el('p', 'hint', 'This game needs someone to run it.'),
         Account.get() ? button('Run this game', '', becomeHost) : button('Connect to run this game', 'quiet', connectToHost));

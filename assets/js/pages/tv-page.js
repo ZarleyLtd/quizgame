@@ -436,18 +436,20 @@
       else if (view.stage === 'lobby' && Object.keys(seen).length > known) sound('join');
     }
     Voice.follow(view, sync.now());
+    Clip.follow(view, sync.now());
     if (view.settings.phrases) Phrases.load();
     if (view.settings.music) Music.load();
     var music = false;
-    soundButton.hidden = !(view.stage === 'lobby' && (view.settings.sound || view.settings.music || view.settings.phrases) && Sounds.blocked());
+    var needed = view.stage === 'lobby' ? view.settings.sound || view.settings.music || view.settings.phrases : view.question && view.question.sound;
+    soundButton.hidden = !(needed && Sounds.blocked());
     if (clockNode) {
       var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
       var waiting = !view.paused && sync.now() < view.startAt;
-      clockNode.textContent = view.paused ? 'Paused' : waiting ? (view.speech || view.settings.read === 'phone' ? 'Listen' : '') : left === null ? '' : left;
+      clockNode.textContent = view.paused ? 'Paused' : waiting ? (view.speech || view.settings.read === 'phone' || Clip.playing() ? 'Listen' : '') : left === null ? '' : left;
       if (!view.paused && !waiting && left && left < 10 && left !== lastTick) sound('tick');
       if (!view.paused && !waiting && left === 10 && left !== lastTick) { sound('warning'); phrase('hurry'); }
       lastTick = left;
-      music = view.settings.music && !view.paused && !waiting && (left === null || left > 10);
+      music = view.settings.music && !view.paused && !waiting && (left === null || left > 10) && !Clip.playing();
       clockNode.className = 'clock' + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
     }
     Music.want(music); // it stops for the ding-ding

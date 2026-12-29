@@ -1,4 +1,7 @@
-/** Shrinking pictures on the phone before they are sent, and the box for adding one to a question. */
+/**
+ * Shrinking pictures on the phone before they are sent, and the box for adding a picture or sound to a question.
+ * A question has one or the other, and either way the stored name is its `picture`.
+ */
 (function (global) {
   'use strict';
 
@@ -49,60 +52,140 @@
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onload = function () { resolve(reader.result.split(',')[1]); };
-      reader.onerror = function () { reject(new Error('That picture couldn\'t be read')); };
+      reader.onerror = function () { reject(new Error('That file couldn\'t be read')); };
       reader.readAsDataURL(blob);
     });
   }
 
-  /** Shrinks and sends a picture. `who` is { token } or { setterToken }. Resolves with the name to save. */
+  /** Shrinks and sends a picture or sound. `who` is { token } or { setterToken }. Resolves with the name to save. */
   function send(file, who) {
-    return shrink(file).then(base64).then(function (data) {
+    return (SoundClip.isSound(file) ? SoundClip.make(file) : shrink(file)).then(function (blob) { return store(blob, who); });
+  }
+
+  function store(blob, who) {
+    return base64(blob).then(function (data) {
       var body = { data: data };
       Object.keys(who).forEach(function (k) { body[k] = who[k]; });
       return QuizApi.call('picture', body);
     }).then(function (r) { return r.picture; });
   }
 
-  /** The box on a question form. `value()` gives the name to save, or null. `busy()` says one is still being sent. */
+  function isSoundName(name) { return /\.wav$/.test(name || ''); }
+
+  function player(src) {
+    var node = el('audio');
+    node.controls = true;
+    node.src = src;
+    return node;
+  }
+
+  /** The box on a question form. `value()` gives the name to save, or null. `busy()` says why it can't be saved yet, or ''. */
   function picker(q, who, problem) {
     var name = q.picture || null;
-    var busy = false;
+    var busy = '';
+    var shown = q.pictureUrl;
     var box = el('div', 'picture-box');
-    var file = el('input');
-    file.type = 'file';
-    file.accept = 'image/*';
-    file.hidden = true;
+    var pictures = chooser('image/*', function (f) { add(shrink(f)); });
+    var sounds = chooser('audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac', choosePart);
 
-    function draw(src) {
-      Dom.clear(box);
-      var img = null;
-      if (name && src) {
-        img = el('img');
-        img.src = src;
-        img.alt = 'The picture for this question';
-      }
-      Dom.add(box, [img, name && !src ? el('p', 'hint', 'This question has a picture.') : null, el('div', 'tools',
-        button(name ? 'Change the picture' : 'Add a picture (optional)', 'quiet', function () { file.click(); }),
-        name ? button('Remove it', 'quiet', function () { name = null; draw(); }) : null), file]);
+    function chooser(accept, use) {
+      var file = el('input');
+      file.type = 'file';
+      file.accept = accept;
+      file.hidden = true;
+      file.onchange = function () {
+        var chosen = file.files[0];
+        file.value = '';
+        if (chosen) use(chosen);
+      };
+      return file;
     }
 
-    file.onchange = function () {
-      var chosen = file.files[0];
-      file.value = '';
-      if (!chosen) return;
-      busy = true;
-      WorkingIndicator.withWorking(send(chosen, who), 'Adding the picture…').then(function (stored) {
-        busy = false;
-        name = stored;
-        draw(URL.createObjectURL(chosen));
-      }, function (e) {
-        busy = false;
-        problem(box)(e);
-      });
-    };
-    draw(q.pictureUrl);
+    function trouble(e) {
+      busy = '';
+      draw();
+      problem(box)(e);
+    }
+
+    /** Sends a picture or sound that is ready, or a promise of one. */
+    function add(making) {
+      busy = 'The file is still being added';
+      WorkingIndicator.withWorking(Promise.resolve(making).then(function (blob) {
+        return store(blob, who).then(function (stored) {
+          name = stored;
+          shown = URL.createObjectURL(blob);
+        });
+      }), 'Adding it…').then(function () {
+        busy = '';
+        draw();
+      }, trouble);
+    }
+
+    function draw() {
+      Dom.clear(box);
+      var sound = isSoundName(name);
+      var node = null;
+      if (name && shown) {
+        node = sound ? player(shown) : el('img');
+        node.src = shown;
+        if (!sound) node.alt = 'The picture for this question';
+      }
+      Dom.add(box, [node, name && !shown ? el('p', 'hint', 'This question has a ' + (sound ? 'sound.' : 'picture.')) : null, el('div', 'tools',
+        button(name ? 'Use a different picture' : 'Add a picture (optional)', 'quiet', function () { pictures.click(); }),
+        button(name ? 'Use a different sound' : 'Add a sound (optional)', 'quiet', function () { sounds.click(); }),
+        name ? button('Remove it', 'quiet', function () { name = shown = null; draw(); }) : null), pictures, sounds]);
+    }
+
+    /** Lets the person hear the clip, and choose which part to use if the sound is long. */
+    function choosePart(file) {
+      busy = 'Choose Use this sound first, or Cancel';
+      WorkingIndicator.withWorking(SoundClip.open(file).then(function (sound) {
+        var from = SoundClip.begins(sound);
+        return SoundClip.cut(sound, from).then(function (clip) { part(sound, from, clip); });
+      }), 'Opening the sound…').catch(trouble);
+    }
+
+    function part(sound, from, clip) {
+      var listen = player(URL.createObjectURL(clip));
+      var last = sound.duration - SoundClip.MAX_SECS;
+      var slider = null;
+      var label = null;
+      var latest = 0;
+      function say() { label.textContent = 'Start at ' + Math.floor(slider.value / 60) + ':' + ('0' + Math.floor(slider.value % 60)).slice(-2); }
+      if (last > 0.5) {
+        slider = el('input');
+        slider.type = 'range';
+        slider.id = 'clip-start';
+        slider.max = last;
+        slider.step = 0.1;
+        slider.value = from;
+        label = el('label');
+        label.htmlFor = slider.id;
+        slider.oninput = say;
+        slider.onchange = function () {
+          var mine = ++latest;
+          use.disabled = true;
+          SoundClip.cut(sound, Number(slider.value)).then(function (next) {
+            if (mine !== latest) return;
+            clip = next;
+            listen.src = URL.createObjectURL(clip);
+            use.disabled = false;
+          }, function (e) { if (mine === latest) BriefMessage.show(e.message, slider, { durationMs: 2500 }); });
+        };
+        say();
+      }
+      var use = button('Use this sound', '', function () { add(clip); });
+      Dom.clear(box);
+      Dom.add(box, [slider ? el('p', 'hint', 'Up to 10 seconds can be used. Move the slider to choose which part, and press play to hear it.') : null,
+        label, slider, listen, el('div', 'tools', use, button('Cancel', 'quiet', function () { busy = ''; draw(); }))]);
+    }
+
+    draw();
     return { node: box, value: function () { return name; }, busy: function () { return busy; } };
   }
 
-  global.Picture = { send: send, picker: picker, isPicture: function (f) { return /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name); } };
+  global.Picture = {
+    send: send, picker: picker, player: player, isSoundName: isSoundName,
+    isFile: function (f) { return /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name) || SoundClip.isSound(f); }
+  };
 })(window);

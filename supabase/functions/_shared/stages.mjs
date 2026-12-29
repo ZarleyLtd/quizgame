@@ -6,6 +6,7 @@
 import {
   DEFAULT_SETTINGS, VOICES, buildOptions, evenQuestionCounts, fillTeams, scoreRound, teamScores, MIN_PLAYERS,
 } from './rules.mjs';
+import { clipMs } from './submissions.mjs';
 
 export const GRACE_MS = 1500; // lets answers sent on the last second arrive
 const REVEAL_LEAD_MS = 2000;
@@ -15,6 +16,8 @@ const QUICK_REVEAL_MS = 1500;
 export const PHRASE_MS = 2600; // longer than any phrase that introduces a question
 const LETTER_MS = 65; // about 15 letters a second, a comfortable reading speed
 const PAUSE_MS = 1800; // between the question and the answers
+const CLIP_LEAD_MS = 2000; // time for the TV to fetch a question's sound
+const CLIP_GAP_MS = 400; // before and after it
 const TALLY_MS = 5000; // the TV adds up the final scores before phones may show who won
 // Allowances for reading aloud. Nobody has to report when the voice has finished.
 const READ_START_MS = 1000;
@@ -54,21 +57,26 @@ export function setterOf(snap, question = snap.question) {
 }
 
 /**
- * When things happen in a stage, in ms from its start: the question starts to appear, the answers appear, and the
- * timer starts. Phones wait for the TV, so that everyone looks at it. All zero if the extras are switched off.
+ * When things happen in a stage, in ms from its start: the question starts to appear, its sound plays if it has one
+ * (`clip` is the length), the answers appear, and the timer starts. Phones wait for the TV, so that everyone looks at it. All zero if the extras are switched off.
  */
-export function timeline(settings, stage, text, options) {
+export function timeline(settings, stage, text, options, clip = 0) {
   const reading = settings.read !== 'off';
   const asks = stage === 'write' || settings.mode === 'quick';
   const question = asks && settings.phrases ? PHRASE_MS : 0;
-  const asked = !asks ? 0 : question + Math.max(
+  let asked = !asks ? 0 : question + Math.max(
     settings.teleprinter ? text.length * LETTER_MS : 0,
     reading ? READ_START_MS + text.length * READ_LETTER_MS : 0,
   );
-  if (stage === 'write') return { question, answers: asked, start: asked };
+  const at = { question };
+  if (asks && clip) {
+    at.sound = Math.max(asked, CLIP_LEAD_MS) + CLIP_GAP_MS;
+    asked = at.sound + clip + CLIP_GAP_MS;
+  }
+  if (stage === 'write') return { ...at, answers: asked, start: asked };
   const answers = asked + (settings.teleprinter || settings.phrases ? PAUSE_MS : 0);
   const read = reading ? options.reduce((ms, o) => ms + READ_ANSWER_MS + o.text.length * READ_LETTER_MS, 0) : 0;
-  return { question, answers, start: answers + read };
+  return { ...at, answers, start: answers + read };
 }
 
 /** What to read aloud. Only what the TV is showing: which answer is true is never included. */
@@ -131,7 +139,7 @@ export function openQuestion(snap, question, now, rng = Math.random) {
       stage,
       round_no: first ? 1 : snap.game.round_no + 1,
       stage_at: iso(now),
-      ...timed(quick ? settings.voteSecs : settings.writeSecs, now, timeline(settings, stage, question.text, options).start),
+      ...timed(quick ? settings.voteSecs : settings.writeSecs, now, timeline(settings, stage, question.text, options, clipMs(question.picture)).start),
     },
     new_round: {
       question_id: question.id,
@@ -199,6 +207,13 @@ export function resumePatch(snap, now) {
   return { game: { paused: false, left_ms: null, deadline: left == null ? null : iso(now + Math.max(left, 5000)) } };
 }
 
+/** Asks the TV to play the question's sound again. It is kept with the round, where the reveal's results also go. */
+export function replayPatch(snap, now) {
+  const { stage } = snap.game;
+  if (!['write', 'vote', 'reveal'].includes(stage) || !clipMs(snap.round?.picture_url)) return null;
+  return { round: { result: { ...snap.round.result, replay: now } } };
+}
+
 /** Same players, scores back to zero. */
 export function playAgain(snap, now) {
   return {
@@ -238,14 +253,21 @@ function common(snap, now) {
   };
   if (snap.family) view.family = { id: snap.family.id, name: snap.family.name, left: snap.family.left, setters: snap.family.setters };
   if (question && game.stage !== 'lobby' && game.stage !== 'final') {
-    view.question = { text: question.text, category: question.category, setBy: question.setter_name || null, picture: round?.picture_url || null };
+    view.question = { text: question.text, category: question.category, setBy: question.setter_name || null, picture: null };
+    const url = round?.picture_url || null;
+    if (!clipMs(url)) view.question.picture = url;
+    else {
+      view.question.sound = url;
+      view.replayAt = round.result?.replay || null;
+    }
   }
   if (game.stage === 'final') view.winnerAt = view.stageAt + TALLY_MS;
   if (game.stage === 'write' || game.stage === 'vote') {
     view.progress = progress(snap);
     view.sittingOut = setterOf(snap);
-    const at = timeline(settings, game.stage, question.text, round?.options);
+    const at = timeline(settings, game.stage, question.text, round?.options, clipMs(round?.picture_url));
     view.questionAt = view.stageAt + at.question;
+    if (at.sound) view.soundAt = view.stageAt + at.sound;
     view.answersAt = view.stageAt + at.answers;
     view.startAt = view.stageAt + at.start;
     view.letterMs = settings.teleprinter ? LETTER_MS : 0;

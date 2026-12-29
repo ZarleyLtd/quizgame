@@ -81,7 +81,7 @@
   function item(q) {
     var shown = open[q.id];
     return el('li', q.active ? '' : 'off',
-      el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category + (q.loaded_by ? ' · loaded by ' + q.loaded_by : '')) + ' · used ' + Dom.plural(q.times_used, 'time') + (q.picture ? ' · has a picture' : '') + (q.active ? '' : ' · switched off')),
+      el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category + (q.loaded_by ? ' · loaded by ' + q.loaded_by : '')) + ' · used ' + Dom.plural(q.times_used, 'time') + (!q.picture ? '' : Picture.isSoundName(q.picture) ? ' · has a sound' : ' · has a picture') + (q.active ? '' : ' · switched off')),
       el('p', '', q.text),
       q.flags.length ? el('p', 'flag', 'Reported: ' + q.flags.join(', ')) : null,
       shown ? el('div', 'secret', q.pictureUrl ? shownPicture(q) : null, el('p', '', 'Answer: ', el('strong', '', q.answer)), el('p', '', 'Samples: ' + q.samples.join(', ')),
@@ -95,6 +95,7 @@
   }
 
   function shownPicture(q) {
+    if (Picture.isSoundName(q.picture)) return Picture.player(q.pictureUrl);
     var img = el('img', 'picture');
     img.src = q.pictureUrl;
     img.alt = 'The picture for this question';
@@ -144,7 +145,7 @@
         id: q.id, picture: picture.value(), text: fields.text.value.trim(), answer: fields.answer.value.trim(), accepted: lines('accepted'), samples: lines('samples'),
         category: fields.category.value.trim() || 'General', fact: fields.fact.value.trim() || null, source_url: fields.source_url.value.trim() || null
       };
-      if (picture.busy()) return BriefMessage.show('The picture is still being added', save, { durationMs: 1800 });
+      if (picture.busy()) return BriefMessage.show(picture.busy(), save, { durationMs: 1800 });
       if (!next.text || !next.answer || next.samples.length < 3) {
         return BriefMessage.show('It needs a question, an answer and at least 3 wrong answers', save, { durationMs: 2500, multiline: true });
       }
@@ -273,7 +274,7 @@
   function showBackup() {
     page('Download a backup', [
       el('p', '', 'This saves every question and answer, including family ones, in a file on this device.'),
-      el('p', '', 'Pictures aren\'t in the file. A picture question can be restored only while its picture is still stored, which may be as little as a day after the question is deleted.'),
+      el('p', '', 'Pictures and sounds aren\'t in the file. A question that has one can be restored only while it is still stored, which may be as little as a day after the question is deleted.'),
       el('p', '', 'Keep the file private, and don\'t open it if you want to play.'),
       button('Download', '', function (b) { api('list').then(function (r) { save(r.questions); }, problem(b)); })]);
   }
@@ -314,7 +315,7 @@
         el('li', '', 'Only questions that aren\'t here already are added. Nothing here is changed or removed.'),
         el('li', '', 'Questions you have deleted since the backup come back.'),
         el('li', '', 'If you have changed the wording of a question since, the old version is added as well.'),
-        el('li', '', 'Picture questions are added only if their picture is still stored.'),
+        el('li', '', 'Questions with a picture or sound are added only if it is still stored.'),
         el('li', '', 'Family questions are added only if that family is still set up.')),
       choose, file, result]);
     window.scrollTo(0, 0);

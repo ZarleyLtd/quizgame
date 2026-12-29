@@ -6,8 +6,26 @@ const MAX_FACT = 120;
 const MIN_SAMPLES = 3;
 const MAX_SAMPLES = 5;
 
-/** The name a stored picture is given. */
-export const PICTURE = /^[0-9a-f-]{36}\.jpg$/;
+/** The name a stored picture or sound is given. A question has one or the other, called its `picture` throughout. */
+export const PICTURE = /^[0-9a-f-]{36}(\.jpg|_\d{1,5}\.wav)$/;
+
+/** How long a sound lasts, in ms, from its name or a link to it. 0 for a picture or nothing. */
+export const clipMs = (name) => Number(/_(\d{1,5})\.wav/.exec(name || '')?.[1] || 0);
+
+const WAV_RATE = 22050;
+const MAX_CLIP_MS = 10100;
+
+/** What an uploaded file is: { type, ending } for its name, or null if it isn't one we take. */
+export function fileKind(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { type: 'image/jpeg', ending: '.jpg' };
+  const word = (at) => String.fromCharCode(...bytes.slice(at, at + 4));
+  if (bytes.length < 46 || word(0) !== 'RIFF' || word(8) !== 'WAVE' || word(36) !== 'data') return null;
+  // Only the format our pages make, so that the length can be worked out: one channel of 16-bit samples.
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  if (view.getUint16(20, true) !== 1 || view.getUint16(22, true) !== 1 || view.getUint32(24, true) !== WAV_RATE || view.getUint16(34, true) !== 16) return null;
+  const ms = Math.round((bytes.length - 44) / 2 / WAV_RATE * 1000);
+  return ms > 0 && ms <= MAX_CLIP_MS ? { type: 'audio/wav', ending: `_${ms}.wav` } : null;
+}
 
 const tidy = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
 

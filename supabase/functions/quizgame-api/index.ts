@@ -9,10 +9,10 @@ import {
 } from "../_shared/rules.mjs";
 import {
   closeVoting, closeWriting, hostOf, isDue, leaving, openQuestion, pausePatch, playAgain, playerView, present,
-  resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
+  replayPatch, resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
 import { QUICK_SAMPLES, readQuestions } from "../_shared/spreadsheet.mjs";
-import { checkQuestion, PICTURE } from "../_shared/submissions.mjs";
+import { checkQuestion, fileKind, PICTURE } from "../_shared/submissions.mjs";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -89,26 +89,30 @@ async function nextQuestion(s: Any) {
   return toStage("final", Date.now());
 }
 
-/* ---------- Pictures ---------- */
+/* ---------- Pictures and sounds ---------- */
 
 const bucket = () => supabase.storage.from("quizgame");
 const MAX_PICTURE = 200 * 1024; // browsers aim for half this
+const MAX_FILE = 500 * 1024;    // 10 seconds of sound is about 430 KB
 
-/** Saves a picture that the browser has already shrunk, and returns the name to save with the question. */
+/** Saves a picture or sound that the browser has already made small, and returns the name to save with the question. */
 async function addPicture(body: Any) {
+  const data = String(body.data || "");
+  if (data.length > MAX_FILE * 1.4) throw new UserError("That file is too big");
   let bytes: Uint8Array;
   try {
-    bytes = Uint8Array.from(atob(String(body.data || "")), (c) => c.charCodeAt(0));
+    bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
   } catch {
-    throw new UserError("That picture didn't arrive properly. Please try again");
+    throw new UserError("That file didn't arrive properly. Please try again");
   }
-  if (bytes.length > MAX_PICTURE) throw new UserError("That picture is too big");
-  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new UserError("That isn't a picture we can use");
-  const path = crypto.randomUUID() + ".jpg";
+  const kind = fileKind(bytes);
+  if (!kind) throw new UserError("That isn't a picture or sound we can use");
+  if (bytes.length > (kind.ending === ".jpg" ? MAX_PICTURE : MAX_FILE)) throw new UserError("That file is too big");
+  const path = crypto.randomUUID() + kind.ending;
   const { strays } = accountResult(await db("add_media", {
     path, token: String(body.token || ""), ...(body.setterToken ? { setter_token: String(body.setterToken) } : {}),
   }));
-  const { error } = await bucket().upload(path, bytes, { contentType: "image/jpeg", cacheControl: "86400" });
+  const { error } = await bucket().upload(path, bytes, { contentType: kind.type, cacheControl: "86400" });
   if (error) throw new Error("upload: " + error.message);
   if (strays.length) await bucket().remove(strays);
   return { picture: path };
@@ -191,6 +195,7 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
   resume(s) {
     return s.game.paused ? resumePatch(s, Date.now()) : null;
   },
+  replay: (s) => replayPatch(s, Date.now()),
   remove(s, b) {
     return b.playerId === hostOf(s) ? null : leaving(s, b.playerId, Date.now());
   },

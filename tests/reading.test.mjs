@@ -69,3 +69,26 @@ test('screens get the picture link kept with the round', () => {
   assert.equal(S.tvView(s, now).question.picture, 'https://x/1.jpg');
   assert.equal(S.playerView(s, people[1], now).question.picture, 'https://x/1.jpg');
 });
+
+test('a question\'s sound plays after the question, and the timer waits for it', () => {
+  const url = 'https://x/11111111-1111-1111-1111-111111111111_3000.wav?token=a';
+  const at = (settings, stage) => S.timeline({ ...R.DEFAULT_SETTINGS, ...settings }, stage, 'x'.repeat(100), [], 3000);
+  assert.deepEqual(at({}, 'write'), { question: 0, sound: 6900, answers: 10300, start: 10300 });
+  assert.deepEqual(at({ mode: 'quick' }, 'vote'), { question: 0, sound: 6900, answers: 12100, start: 12100 });
+  assert.equal(at({}, 'vote').sound, undefined, 'bluff: it has been heard');
+  assert.equal(at({ teleprinter: false }, 'write').sound, 2400, 'time to fetch it');
+  const opened = S.openQuestion(snap('lobby', {}), { ...Q, picture: url, pictureUrl: url }, now);
+  const s = snap('write', {});
+  s.round.picture_url = url;
+  const view = S.tvView(s, now);
+  assert.equal(Date.parse(opened.game.deadline), view.startAt + 60000);
+  assert.deepEqual([view.question.sound, view.question.picture, view.replayAt], [url, null, null]);
+});
+
+test('playing a sound again keeps the results of the question', () => {
+  const s = snap('reveal', {});
+  assert.equal(S.replayPatch(s, now), null, 'no sound');
+  s.round = { ...s.round, picture_url: 'https://x/a_3000.wav', result: { steps: [], gains: {} } };
+  assert.deepEqual(S.replayPatch(s, 5), { round: { result: { steps: [], gains: {}, replay: 5 } } });
+  assert.equal(S.replayPatch({ ...s, game: { ...s.game, stage: 'scores' } }, 5), null);
+});

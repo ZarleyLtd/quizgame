@@ -7,7 +7,7 @@
   var root = document.getElementById('app');
   var text = '';      // what was chosen or pasted
   var category = '';
-  var files = {};     // chosen pictures, by file name in small letters
+  var files = {};     // chosen pictures and sounds, by file name in small letters
 
   function api(op, body) {
     var full = { token: Account.token(), op: op };
@@ -38,12 +38,12 @@
   function home(r) {
     var file = el('input');
     file.type = 'file';
-    file.accept = '.csv,.tsv,.tab,.txt,text/csv,text/tab-separated-values,text/plain,image/*';
+    file.accept = '.csv,.tsv,.tab,.txt,text/csv,text/tab-separated-values,text/plain,image/*,audio/*';
     file.multiple = true;
     file.hidden = true;
     var choose = button('Choose a file', '', function () { file.click(); });
     file.onchange = function () {
-      var sheets = keepPictures(file.files);
+      var sheets = keepFiles(file.files);
       file.value = ''; // so that the same file can be chosen again
       if (sheets.length !== 1) return problem(choose)(new Error(sheets.length ? 'Choose one spreadsheet at a time' : 'Choose the spreadsheet too'));
       var chosen = sheets[0];
@@ -72,16 +72,16 @@
       el('ul', '',
         el('li', '', 'Fake answers are optional, up to 10. The game uses them when players haven\'t made up enough of their own.'),
         el('li', '', 'Quick quiz only uses questions with at least 3 fake answers.'),
-        el('li', '', 'To add a picture, put its file name, such as cake.jpg, in any column after the real answer. Then choose the sheet and its pictures together.'),
+        el('li', '', 'To add a picture or sound, put its file name, such as cake.jpg or bell.mp3, in any column after the real answer. Then choose the sheet and those files together. The TV plays the first 10 seconds of a sound.'),
         el('li', '', 'Questions can be up to 120 characters, and answers up to 60.')),
       el('p', 'hint', 'In Google Sheets, choose File, Download, then Comma separated values (.csv).'),
       choose, file, form, sets(r.sets));
   }
 
-  /** Remembers any pictures among the chosen files, and returns the others. */
-  function keepPictures(list) {
+  /** Remembers any pictures and sounds among the chosen files, and returns the others. */
+  function keepFiles(list) {
     return Array.prototype.slice.call(list).filter(function (f) {
-      if (!Picture.isPicture(f)) return true;
+      if (!Picture.isFile(f)) return true;
       files[f.name.toLowerCase()] = f;
       return false;
     });
@@ -128,14 +128,14 @@
     var missing = r.pictures.filter(function (name) { return !files[name]; });
     var more = el('input');
     more.type = 'file';
-    more.accept = 'image/*';
+    more.accept = 'image/*,audio/*';
     more.multiple = true;
     more.hidden = true;
-    more.onchange = function () { keepPictures(more.files); review(r); };
+    more.onchange = function () { keepFiles(more.files); review(r); };
     var pictures = !r.pictures.length ? null : [
-      el('p', '', missing.length ? (r.pictures.length - missing.length) + ' of ' + Dom.plural(r.pictures.length, 'picture') + ' chosen.' : Dom.plural(r.pictures.length, 'picture') + ' chosen.'),
-      missing.length ? [el('p', 'flag', 'Still needed: ' + missing.slice(0, 10).join(', ') + (missing.length > 10 ? ' and ' + (missing.length - 10) + ' more' : '') + '. Questions are left out if their picture is missing.'),
-        button('Choose pictures', 'quiet', function () { more.click(); }), more] : null];
+      el('p', '', missing.length ? (r.pictures.length - missing.length) + ' of ' + Dom.plural(r.pictures.length, 'file') + ' chosen.' : Dom.plural(r.pictures.length, 'picture or sound file', 'picture and sound files') + ' chosen.'),
+      missing.length ? [el('p', 'flag', 'Still needed: ' + missing.slice(0, 10).join(', ') + (missing.length > 10 ? ' and ' + (missing.length - 10) + ' more' : '') + '. Questions are left out if their file is missing.'),
+        button('Choose files', 'quiet', function () { more.click(); }), more] : null];
 
     var input = el('input');
     input.id = 'category';
@@ -174,13 +174,13 @@
       form, back, problems);
   }
 
-  /** Sends the pictures one by one. Any already sent are remembered, in case one fails and the person tries again. */
+  /** Sends the pictures and sounds one by one. Any already sent are remembered, in case one fails and the person tries again. */
   function sendPictures(names, go) {
     var stored = {};
     return names.reduce(function (before, name, i) {
       return before.then(function () {
         var file = files[name];
-        go.textContent = 'Adding picture ' + (i + 1) + ' of ' + names.length + '…';
+        go.textContent = 'Adding file ' + (i + 1) + ' of ' + names.length + '…';
         return file.stored || Picture.send(file, { token: Account.token() });
       }).then(function (path) { stored[name] = files[name].stored = path; });
     }, Promise.resolve()).then(function () { return stored; });

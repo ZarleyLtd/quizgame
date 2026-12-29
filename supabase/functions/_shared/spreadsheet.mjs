@@ -1,6 +1,6 @@
 /**
  * Reads questions from a spreadsheet: one per row, as question, real answer, then any wrong answers. A cell after
- * the answer that holds only a picture's file name, such as cake.jpg, adds that picture.
+ * the answer that holds only the file name of a picture or sound, such as cake.jpg or bell.mp3, adds it.
  * Takes tab or comma separated text, from a file or pasted. Pure, and tested in tests/spreadsheet.test.mjs.
  */
 import { answerKey, normalise } from './rules.mjs';
@@ -9,7 +9,7 @@ import { checkQuestion } from './submissions.mjs';
 export const MAX_ROWS = 500;
 export const QUICK_SAMPLES = 3; // Quick quiz needs this many wrong answers
 const MAX_SAMPLES = 10;
-const FILE_NAME = /^[^\\/:*?"<>|]+\.(jpe?g|png|webp|gif|heic|heif|bmp|avif)$/i;
+const FILE_NAME = /^[^\\/:*?"<>|]+\.(jpe?g|png|webp|gif|heic|heif|bmp|avif|mp3|m4a|wav|ogg|oga|opus|aac|flac)$/i;
 
 /** The character between columns, judged from the first row that has anything in it. */
 function separator(text) {
@@ -64,11 +64,13 @@ export function readQuestions(text) {
   const seen = new Map();
   for (const { row, cells } of rows) {
     const [question, answer, ...others] = cells;
-    const picture = others.find((x) => FILE_NAME.test(x))?.toLowerCase() || null;
+    const named = others.filter((x) => FILE_NAME.test(x));
+    const picture = named[0]?.toLowerCase() || null;
     const samples = others.filter((x) => normalise(x) && !FILE_NAME.test(x));
     // The same wrong answer twice does no harm here, so keep one.
     const unique = samples.filter((x, i) => samples.findIndex((y) => answerKey(y) === answerKey(x)) === i);
-    let problem = !normalise(question) ? 'There is no question in the first column' : !normalise(answer) ? 'There is no real answer in the second column' : null;
+    let problem = !normalise(question) ? 'There is no question in the first column' : !normalise(answer) ? 'There is no real answer in the second column'
+      : named.length > 1 ? 'Use only one picture or sound' : null;
     let checked;
     if (!problem) {
       checked = checkQuestion({ text: question, answer, samples: unique }, { min: 0, max: MAX_SAMPLES });
