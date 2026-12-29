@@ -19,11 +19,13 @@ export const DEFAULT_SETTINGS = {
   categories: [], // empty = all
   source: 'library', // or 'family': the family's own questions first. Needs a family code
   reports: true, // players can report a problem with a question
+  sound: true, // sound effects on the TV
+  read: 'off', // or 'tv' or 'phone': what reads questions and answers aloud. 'phone' is the host's
 };
 
-const CHOICES = { mode: ['bluff', 'quick'], source: ['library', 'family'] };
+const CHOICES = { mode: ['bluff', 'quick'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
 /** Settings that don't affect scoring, so the host can change them during a game. */
-const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports'];
+const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports', 'sound', 'read'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;

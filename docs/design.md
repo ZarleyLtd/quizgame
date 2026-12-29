@@ -1,6 +1,6 @@
 # QuizGame design
 
-Status: **agreed**, 28 December 2026. Steps 1 to 5 in section 10 are built.
+Status: **agreed**, 28 December 2026. All six steps in section 10 are built.
 
 QuizGame is a party game for a room full of people. A TV shows an unusual question, players invent believable wrong answers on their phones, and everyone then tries to spot the true one. You score by finding the truth and by fooling other people.
 
@@ -41,10 +41,12 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 | Scale up short-handed teams | On | On or off |
 | Points for fooling a teammate | Off | On or off |
 | Players can report a problem with a question | On | On or off |
+| Sounds on the TV | On | On or off |
+| Read questions aloud | No | No, on the TV, or on the host's phone |
 | Question categories | All | Any selection |
 
 - **Remembered:** the host's phone keeps the last settings used, with a "Reset to defaults" button.
-- **Fixed during a game:** once a game has started, only the timings and problem reports can change, so that every question is scored the same way.
+- **Fixed during a game:** once a game has started, only the timings, problem reports, sounds and reading aloud can change, so that every question is scored the same way.
 - **Shown to everyone:** the TV lobby lists the main rules in use.
 - **Team play:** the number of wrong answers shown is rounded so that every team has the same number.
 
@@ -192,8 +194,9 @@ What the page needs:
 - **Simple code:** TV browsers can be much older than phone browsers. The owner's Samsung runs a 2017 one (Chromium 56), so the TV page must work in that.
 - **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
-- **Sound:** optional. The game must make sense without it.
-- **Reading aloud:** planned for step 6, as a host setting that is off by default. The TV reads the question when it appears, then the answers when voting opens, using the browser's own voice. The timer starts when the reading finishes. The game must still work on a TV that has no voice, or when the voice fails partway. The owner's Samsung can't speak (tested 28 December 2026: the voice fails without giving a reason), so it needs another way: recorded audio for the library questions, or a phone reading aloud.
+- **Sound:** short effects on the TV, made in the browser, on by default. The game must make sense without them. If the browser blocks sound, the lobby shows a **Turn sound on** button.
+- **Movement:** answers, reveals and winners animate, and the scoreboard shows who moved up. Nothing animates for people who have asked their device for less movement.
+- **Reading aloud:** off by default. The host chooses the TV or their own phone, which reads each question when it appears and the answers when voting opens, using the browser's own voice. The server allows an estimated reading time before each timer starts, so the game carries on normally if the voice fails. The owner's Samsung can't speak (tested 28 December 2026), so at home the host's phone does the reading.
 
 Phones don't need to be on the same Wi-Fi as the TV. Mobile data works.
 

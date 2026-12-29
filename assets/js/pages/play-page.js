@@ -18,6 +18,7 @@
   var menuOpen = false;
   var familyOpen = false;
   var claimed = '';      // the family this phone has already been matched to
+  var speaking = '';     // the question and stage last read aloud
   var hostLine = null;   // on the join form: whether this phone can host
 
   /* ---------- Talking to the server ---------- */
@@ -161,6 +162,7 @@
       if (view.stage === (isQuick() ? 'vote' : 'write') && navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
     }
     draw();
+    readAloud();
     claimOwn();
     Brand.greet('play', view.code + ' ' + view.gameNo);
   }
@@ -175,7 +177,7 @@
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports,
+    section('controls', [view.me.isHost, view.paused, shown, view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
@@ -184,8 +186,9 @@
     var part = sections.clock;
     if (!view || !part) return;
     var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
-    part.node.firstChild.textContent = view.paused ? 'Paused' : left === null ? '' : left + ' s';
-    part.node.className = 'clock' + (left !== null && left <= 10 ? ' hurry' : '');
+    var listening = !view.paused && sync.now() < view.listenUntil;
+    part.node.firstChild.textContent = view.paused ? 'Paused' : listening ? 'Listen' : left === null ? '' : left + ' s';
+    part.node.className = 'clock' + (left !== null && left <= 10 && !listening ? ' hurry' : '');
     // Send a half-finished answer rather than lose it.
     if (view.stage === 'write' && left === 0 && !view.me.answer && !sittingOut() && draft.trim() && !tick.sent) {
       tick.sent = true;
@@ -333,6 +336,40 @@
     return el('label', 'row', el('span', '', label), box);
   }
 
+  /** Can change at any time, because they don't affect scoring. */
+  function comforts() {
+    var read = choice('read', 'Read questions aloud', [['off', 'No'], ['tv', 'On the TV'], ['phone', 'On my phone']]);
+    var select = read.querySelector('select');
+    var save = select.onchange;
+    select.onchange = function () {
+      if (select.value === 'phone') {
+        // Spoken straight away: it shows whether it works, and some phones speak only after a tap.
+        Voice.say(['I will read the questions aloud.'], function () {
+          BriefMessage.show('This phone can\'t read aloud. Check its volume and settings', null, { durationMs: 3500, multiline: true });
+        });
+      } else Voice.stop();
+      save();
+    };
+    return [toggle('sound', 'Sounds on the TV'), read];
+  }
+
+  /** Reads this stage aloud, if this is the host's phone and they asked for it. */
+  function readAloud() {
+    if (!view.speech || view.paused) {
+      if (speaking && view.stage !== 'lobby') Voice.stop();
+      return;
+    }
+    if (speaking === stageKey) return;
+    speaking = stageKey;
+    if (sync.now() - view.stageAt < 6000) Voice.say(view.speech); // not after a reload partway through
+    keepAwake();
+  }
+
+  /** A phone that goes to sleep stops reading. */
+  function keepAwake() {
+    if (view && view.speech && navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').catch(function () {});
+  }
+
   function reportsToggle() { return toggle('reports', 'Players can report a problem with a question'); }
 
   function change(node, key, value) {
@@ -380,6 +417,7 @@
       bluff && choice('shown', 'Fake answers shown', [[0, 'Automatic']].concat(range(3, 8))),
       toggle('scaleTeams', 'Scale up short-handed teams'),
       bluff && toggle('foolTeammates', 'Points for fooling a teammate'),
+      comforts(),
       reportsToggle(),
       categories(),
       button('Reset to defaults', 'quiet', function (b) {
@@ -401,7 +439,7 @@
   var DEFAULTS = {
     mode: 'bluff', teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
-    source: 'library', reports: true
+    source: 'library', reports: true, sound: true, read: 'off'
   };
 
   /** Brings back the host's settings from last time, once per room. */
@@ -594,7 +632,7 @@
       }));
       items.push(el('div', '', timings()));
     }
-    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', reportsToggle()));
+    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', comforts(), reportsToggle()));
     if (stage !== 'lobby' && stage !== 'final' && view.family && view.family.setters.length) {
       items.push(el('div', '', setterChoice('Your family questions')));
     }
@@ -645,6 +683,13 @@
   }
 
   /* ---------- Start ---------- */
+
+  document.addEventListener('click', function unlock() {
+    if (!view || !view.me.isHost || view.settings.read !== 'phone') return;
+    document.removeEventListener('click', unlock);
+    Voice.unlock();
+  });
+  document.addEventListener('visibilitychange', keepAwake);
 
   function run() {
     var trouble = document.getElementById('trouble');

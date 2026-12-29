@@ -184,3 +184,38 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 
 #full { position: fixed; right: 2rem; bottom: 2rem; margin: 0; }
 #trouble { position: fixed; bottom: 0; left: 0; margin: 0; padding: 0.6rem 2rem; background: #ff8080; color: #24123a; font-size: 1.8rem; font-weight: 700; }
+#sound { position: fixed; top: 2.8rem; right: 3rem; margin: 0; }
+
+/* ---------- Movement ---------- */
+
+/* "enter" is set only when something new comes on screen, so that small changes don't replay it. */
+@keyframes rise { from { opacity: 0; transform: translateY(3rem); } }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.5); } 60% { opacity: 1; transform: scale(1.07); } 100% { transform: scale(1); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(64rem) rotate(900deg); } }
+
+.chip.new { animation: pop 0.4s both; }
+.enter .question, .enter .winner { animation: pop 0.5s both; }
+.enter .middle > .lead { animation: appear 0.5s 0.6s both; }
+.enter .card { animation: pop 0.5s both; }
+.enter .card.truth { animation: pop 0.6s 0.4s both; }
+.enter .card.truth ~ p { animation: appear 0.6s 1s both; }
+.named .byline { animation: pop 0.4s both; }
+.enter .answers li { animation: rise 0.45s both; }
+.enter .answers li:nth-child(2) { animation-delay: 0.08s; }
+.enter .answers li:nth-child(3) { animation-delay: 0.16s; }
+.enter .answers li:nth-child(4) { animation-delay: 0.24s; }
+.enter .answers li:nth-child(5) { animation-delay: 0.32s; }
+.enter .answers li:nth-child(6) { animation-delay: 0.4s; }
+.enter .answers li:nth-child(7) { animation-delay: 0.48s; }
+.enter .answers li:nth-child(8) { animation-delay: 0.56s; }
+.enter .answers li:nth-child(9) { animation-delay: 0.64s; }
+.enter .answers.results li { animation: none; }
+.enter .answers.results .right { animation: pop 0.6s both; }
+
+#confetti i { position: fixed; z-index: 2; top: -3rem; width: 1rem; height: 1.7rem; animation: fall 4s linear both; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  #confetti { display: none; }
+}

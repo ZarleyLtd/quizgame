@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. Built so far: steps 1 to 5 (TV test page, core game, large groups, Quick quiz, a library of 150 questions, and family questions). Simulated 25-player games passed on 28 December 2026.
+QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is the agreed design; read it before building anything. All six steps are built: TV test page, core game, large groups, Quick quiz with a library of 150 questions, family questions, and polish (sound, reading aloud, animation). Simulated 25-player games passed on 28 December 2026.
 
 - **Repo and site:** `ZarleyLtd/quizgame` (lowercase, public), at https://zarleyltd.github.io/quizgame/. The local folder is `Quizgame`.
 - **Never commit questions or answers**, including in migrations, tests and docs. They live only in the database. The owner plays the game, so don't show them library answers in chat either.
@@ -19,6 +19,7 @@ QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is
 - **Database:** schema `quizgame`. Every function takes and returns jsonb, and only the service role may call them. Follow the `jp-shared-supabase` skill for changes.
 - **Exposed Schemas:** `quizgame` is in the project's list, because the API uses the Data API rather than a direct connection per call. The `anon` role has no rights on the schema; never grant it any.
 - **Screens:** `room-sync.js` keeps a page in step (live signal plus regular checks). `play-page.js` redraws in sections so that a half-typed answer survives.
+- **TV movement and sound:** `onScene()` in `tv-page.js` runs only when something new comes on screen. The TV redraws on small changes too, so never start a sound or animation from the drawing functions themselves.
 - **Default settings** are in both `rules.mjs` and `play-page.js`. Keep them the same.
 - **When any script or stylesheet changes**, bump the `?v=` numbers in the HTML pages, because TVs hold on to old copies.
 - **Testing:** use made-up questions in a category called `Test`, choose only that category in the game's settings, and delete them afterwards. Then real questions aren't used up.
