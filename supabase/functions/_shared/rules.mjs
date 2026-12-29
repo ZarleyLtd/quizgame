@@ -3,6 +3,12 @@
  * Pure functions with no database or network, tested in tests/rules.test.mjs.
  */
 
+/**
+ * Voices are switched off: the owner found computer voices too artificial and wants sound effects only until there
+ * are recorded ones. Turn `phrases` on when the recordings are in assets/audio (docs/phrases.md).
+ */
+export const VOICES = { phrases: false, reading: false };
+
 export const DEFAULT_SETTINGS = {
   mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples
   teams: 0, // 0 = individual play, otherwise 2 to 6
@@ -20,7 +26,7 @@ export const DEFAULT_SETTINGS = {
   source: 'library', // or 'family': the family's own questions first. Needs a family code
   reports: true, // players can report a problem with a question
   sound: true, // sound effects on the TV
-  phrases: true, // short spoken phrases on the TV, such as "Enter your fake answers now!"
+  phrases: false, // short spoken phrases on the TV, such as "Enter your fake answers now!"
   teleprinter: true, // the TV types out the question, then shows the answers after a pause
   read: 'off', // or 'tv' or 'phone': what reads questions and answers aloud. 'phone' is the host's
 };

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as R from '../supabase/functions/_shared/rules.mjs';
 import * as S from '../supabase/functions/_shared/stages.mjs';
 
+R.VOICES.phrases = R.VOICES.reading = true; // switched off in the game for now, but still tested
 const now = Date.now();
 const people = [0, 1, 2].map((i) => ({ id: 'p' + i, name: 'P' + i, team: null, shown: 0, turns: 0, truth_score: 0, fool_score: 0, connected: i === 0, left_at: null }));
 const Q = { id: 'q', text: 'The test ____ is what?', answer: 'Purple Teapot', accepted: [], samples: ['Red kettle', 'Green mug', 'Blue spoon', 'Old boot'], category: 'Test' };
@@ -16,7 +17,7 @@ test('the timer starts once the question has been asked', () => {
   const start = (settings) => Date.parse(S.openQuestion(snap('lobby', settings), Q, now).game.deadline) - now;
   assert.equal(start(plain), 60000, 'no wait when the extras are off');
   assert.equal(start({ ...plain, teleprinter: true }), 60000 + 65 * Q.text.length);
-  assert.equal(start({}), 60000 + S.PHRASE_MS + 65 * Q.text.length);
+  assert.equal(start({ phrases: true }), 60000 + S.PHRASE_MS + 65 * Q.text.length);
   assert.ok(start({ read: 'tv' }) > start({}), 'reading takes longer than typing');
   assert.equal(S.openQuestion(snap('lobby', { read: 'tv', writeSecs: 0 }), Q, now).game.deadline, null);
 });
@@ -25,7 +26,7 @@ test('answers follow the question after a pause, then the timer starts', () => {
   const options = [{ text: 'ONE' }, { text: 'TWO' }];
   const at = (settings, stage) => S.timeline({ ...R.DEFAULT_SETTINGS, ...settings }, stage, 'x'.repeat(100), options);
   assert.deepEqual(at({}, 'vote'), { question: 0, answers: 1800, start: 1800 }, 'bluff: the question has been seen');
-  assert.deepEqual(at({ mode: 'quick' }, 'vote'), { question: 2600, answers: 10900, start: 10900 });
+  assert.deepEqual(at({ mode: 'quick', phrases: true }, 'vote'), { question: 2600, answers: 10900, start: 10900 });
   assert.ok(at({ read: 'phone' }, 'vote').start > 1800, 'time to read the answers');
   assert.deepEqual(at({ phrases: false, teleprinter: false }, 'vote'), { question: 0, answers: 0, start: 0 });
 });
@@ -46,4 +47,12 @@ test('sound and reading can change during a game', () => {
   assert.deepEqual([s.sound, s.phrases, s.teleprinter], [false, false, false]);
   assert.equal(s.read, 'phone');
   assert.equal(R.mergeSettings(s, { read: 'radio' }).read, 'phone');
+});
+
+test('no voices, whatever a game has saved, while they are switched off', () => {
+  R.VOICES.phrases = R.VOICES.reading = false;
+  const s = snap('lobby', { phrases: true, read: 'tv' });
+  assert.deepEqual([S.settingsOf(s).phrases, S.settingsOf(s).read], [false, 'off']);
+  assert.equal(Date.parse(S.openQuestion(s, Q, now).game.deadline) - now, 60000 + 65 * Q.text.length, 'no wait for a voice');
+  assert.equal(S.tvView(snap('write', { read: 'tv' }), now).speech, undefined);
 });

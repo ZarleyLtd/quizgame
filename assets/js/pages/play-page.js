@@ -359,7 +359,9 @@
       } else Voice.stop();
       save();
     };
-    return [toggle('teleprinter', 'Type out the questions on the TV'), toggle('sound', 'Sounds on the TV'), toggle('phrases', 'Spoken phrases on the TV'), read];
+    var voices = view.voices || {};
+    return [toggle('teleprinter', 'Type out the questions on the TV'), toggle('sound', 'Sounds on the TV'),
+      voices.phrases ? toggle('phrases', 'Spoken phrases on the TV') : null, voices.reading ? read : null].filter(Boolean);
   }
 
   /** A phone that goes to sleep stops reading. */
@@ -436,7 +438,7 @@
   var DEFAULTS = {
     mode: 'bluff', teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
-    source: 'library', reports: true, sound: true, phrases: true, teleprinter: true, read: 'off'
+    source: 'library', reports: true, sound: true, phrases: false, teleprinter: true, read: 'off'
   };
 
   /** Brings back the host's settings from last time, once per room. */

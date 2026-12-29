@@ -1,11 +1,12 @@
 /**
  * Short spoken phrases for the TV, such as "Enter your fake answers now!". They are sound files in assets/audio
- * (see scripts/make-phrases.py), so they work on a TV that has no voice of its own. Old-style JavaScript.
+ * (see docs/phrases.md), so they work on a TV that has no voice of its own. Old-style JavaScript.
  */
 (function (global) {
   'use strict';
 
-  var COUNTS = { first: 2, next: 4, last: 2, write: 3, vote: 3, choose: 2, hurry: 2, reveal: 2, answer: 2, scores: 2, end: 2 };
+  // How many recordings each group has. None yet, so the game uses sound effects only.
+  var COUNTS = { first: 0, next: 0, last: 0, write: 0, vote: 0, choose: 0, hurry: 0, reveal: 0, answer: 0, scores: 0, end: 0 };
   var VERSION = 1; // raise this when a file changes, because TVs hold on to old copies
   var clips = null;
   var lastPlayed = {};

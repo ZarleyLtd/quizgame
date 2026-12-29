@@ -4,7 +4,7 @@
  * Stages: lobby → (write → vote → reveal → scores) × questions → final. Quick quiz has no write stage.
  */
 import {
-  DEFAULT_SETTINGS, buildOptions, evenQuestionCounts, fillTeams, scoreRound, teamScores, MIN_PLAYERS,
+  DEFAULT_SETTINGS, VOICES, buildOptions, evenQuestionCounts, fillTeams, scoreRound, teamScores, MIN_PLAYERS,
 } from './rules.mjs';
 
 export const GRACE_MS = 1500; // lets answers sent on the last second arrive
@@ -23,7 +23,10 @@ const READ_ANSWER_MS = 700;
 const iso = (ms) => new Date(ms).toISOString();
 
 export function settingsOf(snap) {
-  return { ...DEFAULT_SETTINGS, ...snap.game.settings };
+  const settings = { ...DEFAULT_SETTINGS, ...snap.game.settings };
+  if (!VOICES.phrases) settings.phrases = false;
+  if (!VOICES.reading) settings.read = 'off';
+  return settings;
 }
 
 export function present(snap) {
@@ -223,6 +226,7 @@ function common(snap, now) {
     paused: game.paused,
     stageAt: Date.parse(game.stage_at),
     settings,
+    voices: VOICES,
     players: ranked(present(snap).map((p) => ({
       id: p.id, name: p.name, team: settings.teams ? p.team : null, isHost: p.id === host,
       score: p.truth_score + p.fool_score,

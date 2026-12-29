@@ -43,8 +43,8 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 | Players can report a problem with a question | On | On or off |
 | Type out questions on the TV | On | On or off |
 | Sounds on the TV | On | On or off |
-| Spoken phrases on the TV | On | On or off |
-| Read questions aloud | No | No, on the TV, or on the host's phone |
+| Spoken phrases on the TV | Hidden until there are recordings | On or off |
+| Read questions aloud | Switched off (section 6) | |
 | Question categories | All | Any selection |
 
 - **Remembered:** the host's phone keeps the last settings used, with a "Reset to defaults" button.
@@ -198,9 +198,9 @@ What the page needs:
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
 - **Sound:** short effects on the TV, made in the browser, on by default. The game must make sense without them. If the browser blocks sound, the lobby shows a **Turn sound on** button.
 - **Typing out the question:** the TV types each question letter by letter, about 15 letters a second, with soft clicks. Phones say "Watch the TV" until it has finished, and only then does the timer start. When voting opens, all the answers appear together. In Quick quiz they follow a pause of about two seconds.
-- **Spoken phrases:** short recorded lines, such as "Eyes up! Here's the next question", played at the main moments of the game, with several versions of each. They are sound files, so they work on TVs whose browser can't speak. They start as a computer voice and can be replaced with the family's own recordings.
+- **Spoken phrases:** switched off until there are recordings of real voices, because the owner found the computer voice too artificial (29 December 2026). The suggested lines and how to add recordings are in `docs/phrases.md`.
 - **Movement:** answers, reveals and winners animate, and the scoreboard shows who moved up. Nothing animates for people who have asked their device for less movement.
-- **Reading aloud:** off by default. The host chooses the TV or their own phone, which reads each question when it appears and the answers when voting opens, using the browser's own voice. The server allows an estimated reading time before each timer starts, so the game carries on normally if the voice fails. The owner's Samsung can't speak (tested 28 December 2026), so at home the host's phone does the reading.
+- **Reading aloud:** built but switched off for the same reason, as it uses the browser's own computer voice. Players read the questions themselves.
 
 Phones don't need to be on the same Wi-Fi as the TV. Mobile data works.
 
