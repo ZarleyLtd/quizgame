@@ -99,7 +99,7 @@
     if (view.letterMs === 0 && sync.now() >= view.questionAt) return el('h2', className, text);
     if (view.letterMs && sync.now() >= view.questionAt + text.length * view.letterMs) return el('h2', className, text);
     typing = { text: text, shown: el('span', 'typed'), rest: el('span', 'untyped', text), count: 0 };
-    typing.node = el('h2', className + ' typing', typing.shown, typing.rest);
+    typing.node = el('h2', className + ' typing still', typing.shown, typing.rest);
     type(true);
     return typing.node;
   }
@@ -401,13 +401,15 @@
       var last = scene;
       scene = [view.gameNo, view.roundNo, view.stage, at.step].join(' ');
       var isNew = scene !== last;
+      // The rest of a screen whose question is already showing. The question must not move or fade again.
+      var more = isNew && at.step === 'go' && last === [view.gameNo, view.roundNo, view.stage, 'ask'].join(' ');
       if (isNew) seen = {};
       var known = Object.keys(seen).length;
       var naming = !isNew && at.author && named !== scene;
       if (naming) named = scene;
       typing = null;
       Dom.clear(root);
-      root.className = 'screen stage-' + view.stage + (isNew ? ' enter' : naming ? ' named' : '');
+      root.className = 'screen stage-' + view.stage + (more ? ' more' : isNew ? ' enter' : naming ? ' named' : '');
       brand.className = 'brand at-' + view.stage;
       STAGES[view.stage](at).forEach(function (node) { if (node) root.appendChild(node); });
       if (isNew) onScene(at, !last);

@@ -199,13 +199,13 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 @keyframes fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(64rem) rotate(900deg); } }
 
 .chip.new { animation: pop 0.4s both; }
-.enter .question:not(.typing), .enter .winner { animation: pop 0.5s both; }
+.enter .question:not(.still), .enter .winner { animation: pop 0.5s both; }
 .enter .middle > .lead { animation: appear 0.5s 0.6s both; }
 .enter .card { animation: pop 0.5s both; }
 .enter .card.truth { animation: pop 0.6s 0.4s both; }
 .enter .card.truth ~ p { animation: appear 0.6s 1s both; }
 .named .byline { animation: pop 0.4s both; }
-.enter .answers li { animation: rise 0.45s both; }
+.enter .answers li, .more .answers li { animation: rise 0.45s both; }
 .enter .answers.results li { animation: none; }
 .enter .answers.results .right { animation: pop 0.6s both; }
 
