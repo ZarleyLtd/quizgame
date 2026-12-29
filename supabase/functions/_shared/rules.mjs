@@ -6,9 +6,9 @@
 /**
  * Voices are switched off: the owner found computer voices too artificial and wants sound effects only until there
  * are recorded ones. Turn `phrases` on when the recordings are in assets/audio (docs/phrases.md).
- * Background music is off too, until there is a tune in assets/audio/music.mp3.
+ * Background music is on. Its tune is assets/audio/music.mp3.
  */
-export const VOICES = { phrases: false, reading: false, music: false };
+export const VOICES = { phrases: false, reading: false, music: true };
 
 export const DEFAULT_SETTINGS = {
   mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples

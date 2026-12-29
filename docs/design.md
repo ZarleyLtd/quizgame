@@ -43,6 +43,7 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 | Players can report a problem with a question | On | On or off |
 | Type out questions on the TV | On | On or off |
 | Sounds on the TV | On | On or off |
+| Background music on the TV | On | On or off |
 | Spoken phrases on the TV | Hidden until there are recordings | On or off |
 | Read questions aloud | Switched off (section 6) | |
 | Question categories | All | Any selection |
@@ -197,7 +198,7 @@ What the page needs:
 - **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
 - **Sound:** short effects on the TV, made in the browser, on by default. A "ding-ding" warns that ten seconds are left, followed by a tick for each second. The game must make sense without them. If the browser blocks sound, the lobby shows a **Turn sound on** button.
-- **Background music:** plays quietly while a timer runs and stops at the ding-ding. With no time limit it plays until everyone has finished. It pauses with the game, and the host can turn it off. The code is ready, but it stays off until a tune has been chosen (`VOICES.music` in `rules.mjs`).
+- **Background music:** plays quietly while a timer runs and stops at the ding-ding. With no time limit it plays until everyone has finished. It pauses with the game, and the host can turn it off. The tune is "Sneaky Quirky" by leberch, from [Pixabay](https://pixabay.com/music/sneaky-sneaky-quirky-375841/), used under its Content License.
 - **Typing out the question:** the TV types each question letter by letter, about 15 letters a second, with soft clicks. Phones say "Watch the TV" until it has finished, and only then does the timer start. When voting opens, all the answers appear together. In Quick quiz they follow a pause of about two seconds.
 - **Spoken phrases:** switched off until there are recordings of real voices, because the owner found the computer voice too artificial (29 December 2026). The suggested lines and how to add recordings are in `docs/phrases.md`.
 - **Movement:** answers, reveals and winners animate, and the scoreboard shows who moved up. Nothing animates for people who have asked their device for less movement.

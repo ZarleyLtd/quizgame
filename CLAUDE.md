@@ -22,6 +22,7 @@ QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is
 - **TV movement and sound:** `onScene()` in `tv-page.js` runs only when something new comes on screen. The TV redraws on small changes too, so never start a sound or animation from the drawing functions themselves.
 - **Question timing:** `timeline()` in `stages.mjs` decides when the question is typed, when the answers appear and when the timer starts. The TV, the phones and reading aloud all follow the times it puts in the view.
 - **No computer voices:** the owner wants sound effects only until there are recorded voices. `VOICES` in `rules.mjs` switches off both spoken phrases and reading aloud. `docs/phrases.md` explains how to add recordings.
+- **Background music** is `assets/audio/music.mp3`. For another tune, check its licence, then change the credit, `VERSION`, `VOLUME`, `START` and `END` in `music.js`.
 - **Default settings** are in both `rules.mjs` and `play-page.js`. Keep them the same.
 - **When any script or stylesheet changes**, bump the `?v=` numbers in the HTML pages, because TVs hold on to old copies.
 - **Testing:** use made-up questions in a category called `Test`, choose only that category in the game's settings, and delete them afterwards. Then real questions aren't used up.
