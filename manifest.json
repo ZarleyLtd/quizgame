@@ -1,0 +1,14 @@
+{
+  "name": "QuizGame",
+  "short_name": "QuizGame",
+  "description": "A party quiz for a TV and phones.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#24123a",
+  "theme_color": "#24123a",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

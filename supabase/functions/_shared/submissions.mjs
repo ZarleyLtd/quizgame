@@ -1,4 +1,4 @@
-/** Checks a question sent in by a family member. Pure, and tested in tests/family.test.mjs. */
+/** Checks a question sent in by a family member or loaded from a spreadsheet. Pure, and tested in tests/. */
 import { answerKey, isTooClose, MAX_ANSWER_LENGTH, normalise } from './rules.mjs';
 
 const MAX_QUESTION = 120;
@@ -13,13 +13,13 @@ function lines(list, most) {
 }
 
 /** Returns { question } ready to save, or { problem } with a message for the person. */
-export function checkQuestion(input) {
+export function checkQuestion(input, { min = MIN_SAMPLES, max = MAX_SAMPLES } = {}) {
   const question = {
     id: input?.id ? String(input.id) : null,
     text: tidy(input?.text),
     answer: tidy(input?.answer),
     accepted: lines(input?.accepted, 10),
-    samples: lines(input?.samples, MAX_SAMPLES),
+    samples: lines(input?.samples, max),
     fact: tidy(input?.fact) || null,
   };
   const { text, answer, accepted, samples, fact } = question;
@@ -29,7 +29,7 @@ export function checkQuestion(input) {
   if ([answer, ...accepted, ...samples].some((x) => x.length > MAX_ANSWER_LENGTH)) {
     return { problem: `Keep each answer under ${MAX_ANSWER_LENGTH} letters` };
   }
-  if (samples.length < MIN_SAMPLES) return { problem: `It needs at least ${MIN_SAMPLES} wrong answers` };
+  if (samples.length < min) return { problem: `It needs at least ${min} wrong answers` };
   const close = samples.find((s) => isTooClose(s, question));
   if (close) return { problem: `"${close}" is too close to the real answer` };
   if (new Set(samples.map(answerKey)).size < samples.length) return { problem: 'Two of the wrong answers are the same' };

@@ -11,6 +11,7 @@ import {
   closeVoting, closeWriting, hostOf, isDue, leaving, openQuestion, pausePatch, playAgain, playerView, present,
   resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
+import { QUICK_SAMPLES, readQuestions } from "../_shared/spreadsheet.mjs";
 import { checkQuestion } from "../_shared/submissions.mjs";
 
 // deno-lint-ignore no-explicit-any
@@ -72,12 +73,16 @@ function closeStage(s: Any) {
 
 async function nextQuestion(s: Any) {
   if (s.game.stage !== "lobby" && s.game.round_no >= settingsOf(s).questions) return toStage("final", Date.now());
-  const { categories, source } = settingsOf(s);
+  const { categories, source, mode } = settingsOf(s);
+  const quick = mode === "quick";
   const question = await db("pick_question", {
     game_id: s.game.id, categories, source, sit_out_limit: sitOutLimit(settingsOf(s)),
+    min_samples: quick ? QUICK_SAMPLES : 0,
   });
   if (question) return openQuestion(s, question, Date.now());
-  if (s.game.stage === "lobby") throw new UserError("There are no unused questions in those categories");
+  if (s.game.stage === "lobby") {
+    throw new UserError("There are no unused questions in those categories" + (quick ? ` with ${QUICK_SAMPLES} or more wrong answers, which Quick quiz needs` : ""));
+  }
   return toStage("final", Date.now());
 }
 
@@ -198,6 +203,7 @@ async function handle(body: Any, ip: string): Promise<Any> {
   if (action === "account") return account(body, ip);
   if (action === "admin") return admin(body);
   if (action === "setter") return setter(body);
+  if (action === "bulk") return bulk(body);
   if (action === "tv") return tvView(await settle(await load(body.code)), Date.now());
 
   if (action === "join") {
@@ -315,6 +321,23 @@ async function admin(body: Any) {
     throw new UserError("Choose Host or Admin");
   }
   return accountResult(await db(body.op === "delete" ? "delete_question" : "admin", body));
+}
+
+/** Loading many questions from a spreadsheet, for hosts and admins. `check` says what would happen without saving. */
+async function bulk(body: Any) {
+  const args: Any = { op: String(body.op || ""), token: String(body.token || "") };
+  args.category = String(body.category || "").replace(/\s+/g, " ").trim().slice(0, 30);
+  if (!["check", "load"].includes(args.op)) return accountResult(await db("bulk_questions", args));
+
+  const text = String(body.text || "");
+  if (text.length > 400_000) throw new UserError("That is too much at once. Split it into smaller files");
+  const { questions, problems, few } = readQuestions(text);
+  if (args.op === "load") {
+    if (!args.category) throw new UserError("Give the questions a category first");
+    if (!questions.length) throw new UserError("There are no questions to load");
+  }
+  const result = accountResult(await db("bulk_questions", { ...args, questions }));
+  return { ...result, problems: problems.slice(0, 50), problemCount: problems.length, few, example: questions[0] || null };
 }
 
 function reply(body: unknown) {

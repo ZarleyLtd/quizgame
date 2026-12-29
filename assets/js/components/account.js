@@ -133,7 +133,8 @@
   function welcome() {
     show('Welcome, ' + me.nickname, [
       el('p', '', 'To run a game, open this site on the TV or a laptop and choose "Show the game on this screen". Then scan the code with this phone.'),
-      me.role === 'admin' ? adminLink() : null, button('Done', '', close)]);
+      el('p', 'hint', 'To keep QuizGame on your home screen, open your browser\'s menu and choose Install or Add to Home Screen.'),
+      pageLink('Load questions', 'load.html'), me.role === 'admin' ? pageLink('Admin page', 'admin.html') : null, button('Done', '', close)]);
   }
 
   function resetForm(nickname, code) {
@@ -154,9 +155,11 @@
       });
   }
 
-  function adminLink() {
-    var a = el('a', 'button quiet', 'Admin page');
-    a.href = 'admin.html';
+  /** A link to a page for account holders, or nothing on that page itself. */
+  function pageLink(label, page) {
+    if (location.pathname.split('/').pop() === page) return null;
+    var a = el('a', 'button quiet', label);
+    a.href = page;
     return a;
   }
 
@@ -168,7 +171,8 @@
   /** `note` says what signing out would do on this page. */
   function menu(note) {
     show(me.nickname, [hint('You are connected with ' + (me.role === 'admin' ? 'an admin' : 'a host') + ' account.'),
-      me.role === 'admin' && !document.body.classList.contains('admin') ? adminLink() : null,
+      pageLink('Load questions', 'load.html'), me.role === 'admin' ? pageLink('Admin page', 'admin.html') : null,
+      /\/(index\.html)?$/.test(location.pathname) ? null : pageLink('Start page', 'index.html'),
       button('Change password', 'quiet', passwordForm),
       button('Use another account', 'quiet', function () { signOut(); connectForm(); }),
       button('Sign out', 'quiet', function () { signOut(); close(); }), hint(note), button('Close', 'link', close)]);
@@ -203,6 +207,13 @@
     }, function (e) { if (e.code === 'NOT_CONNECTED') set(null); });
   }
   drawChip();
+
+  /** Only for hosts and admins, who may install the app. Players' phones and TVs don't need it. */
+  function installable() {
+    if (me && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+  document.addEventListener('quizgame:account', installable);
+  installable();
 
   global.Account = {
     get: function () { return me; },

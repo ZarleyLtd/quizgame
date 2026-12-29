@@ -152,6 +152,14 @@ Each question has:
 - An admin can switch a question off, or delete it for good unless it is being played at that moment.
 - Players can flag a question as wrong or poor. Flagged questions are left out of games until someone reviews them on the admin page.
 
+### Loading from a spreadsheet
+
+- Hosts and admins can load up to 500 questions at a time from a CSV or tab-separated file, or by pasting rows from a sheet. Each row is the question, the real answer, then up to 10 optional fake answers.
+- The page checks the rows first and lists any that need fixing. The rest can still be loaded.
+- Loaded questions join the library under a category the loader names. To play only those, the host chooses that category in the settings.
+- People can correct their own questions by loading them again, or remove them. They can't change anyone else's. Admins see who loaded each one.
+- Quick quiz skips questions with fewer than three fake answers.
+
 ### Family questions
 
 - Each family has a **family code**. Entering it in the lobby makes that family's questions available and avoids questions the family has already played.
@@ -218,7 +226,10 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 | `tv.html` | Shared display. Creates a room if the address has none |
 | `play.html?room=` | Player's phone, including the host controls |
 | `submit.html?family=` | Send in family questions |
+| `load.html` | Load questions from a spreadsheet. Needs a host or admin account |
 | `admin.html` | Manage the library, families, flagged questions and accounts. Needs an admin account |
+
+Hosts and admins can install the app on their home screen. `sw.js` is registered only for connected accounts, and leaves the TV pages alone.
 
 ### Backend
 

@@ -45,11 +45,12 @@
     }
     Dom.clear(root);
     Dom.add(root, [el('h1', '', 'Admin'), el('ul', 'sections',
-      entry('Questions', 'See, add, change and delete questions, and check reported ones.', load),
-      entry('Families', 'Set up families who send in their own questions.', showFamilies),
       entry('Accounts', 'Invite hosts and admins, and reset passwords.', showAccounts),
+      entry('Questions', 'See, add, change and delete questions, and check reported ones.', load),
+      entry('Load questions', 'Add many questions at once from a spreadsheet.', function () { location.href = 'load.html'; }),
+      entry('Families', 'Set up families who send in their own questions.', showFamilies),
       entry('Download a backup', 'Save a copy of every question on this device.', backup),
-      entry('Load from a file', 'Add questions from a backup.', showRestore))]);
+      entry('Restore a backup', 'Add back questions from a backup file.', showRestore))]);
     window.scrollTo(0, 0);
   }
 
@@ -94,7 +95,7 @@
   function item(q) {
     var shown = open[q.id];
     return el('li', q.active ? '' : 'off',
-      el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category) + ' · used ' + Dom.plural(q.times_used, 'time') + (q.active ? '' : ' · switched off')),
+      el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category + (q.loaded_by ? ' · loaded by ' + q.loaded_by : '')) + ' · used ' + Dom.plural(q.times_used, 'time') + (q.active ? '' : ' · switched off')),
       el('p', '', q.text),
       q.flags.length ? el('p', 'flag', 'Reported: ' + q.flags.join(', ')) : null,
       shown ? el('div', 'secret', el('p', '', 'Answer: ', el('strong', '', q.answer)), el('p', '', 'Samples: ' + q.samples.join(', ')),
@@ -353,7 +354,7 @@
       });
       file.value = ''; // so that the same file can be chosen again
     };
-    page('Load from a file', [
+    page('Restore a backup', [
       el('p', '', 'This adds questions from a backup file, the kind that "Download a backup" saves. Its name starts with quizgame-questions and ends in .json.'),
       el('ul', '',
         el('li', '', 'Only questions that aren\'t here already are added. Nothing here is changed or removed.'),

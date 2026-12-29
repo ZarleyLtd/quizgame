@@ -152,3 +152,6 @@ p.place { font-size: 1.5rem; font-weight: 700; }
 .watch { animation: breathe 2.4s infinite; }
 .sitting .watch { animation: none; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+.example { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.example th, .example td { padding: 0.4rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.example th { color: var(--soft); font-weight: 400; }
