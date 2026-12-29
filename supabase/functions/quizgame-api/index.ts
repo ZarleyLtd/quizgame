@@ -314,7 +314,7 @@ async function admin(body: Any) {
   if (["invite_add", "account_role"].includes(body.op) && !["host", "admin"].includes(body.role)) {
     throw new UserError("Choose Host or Admin");
   }
-  return accountResult(await db("admin", body));
+  return accountResult(await db(body.op === "delete" ? "delete_question" : "admin", body));
 }
 
 function reply(body: unknown) {

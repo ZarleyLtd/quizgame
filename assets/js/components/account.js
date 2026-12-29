@@ -84,7 +84,7 @@
       var values = {};
       Object.keys(inputs).forEach(function (k) { values[k] = inputs[k].value; });
       if (Object.keys(values).some(function (k) { return !values[k]; })) return fail('Fill in every box');
-      if ('again' in values && values.again !== values.password) return fail('The new passwords are different');
+      if ('again' in values && values.again !== values.password) return fail('The two passwords are different');
       error.textContent = '';
       go.disabled = true;
       go.textContent = 'One moment…';
@@ -119,7 +119,7 @@
     var invited = el('p', '');
     form('Register', [invited, otherAccount('Registering makes a new account and connects you to that instead.')],
       [['code', 'Invite code', 'text', 'off', code], ['nickname', 'Choose a nickname', 'text', 'username'],
-        ['password', 'Choose a password (at least 8 characters)', 'password', 'new-password']], 'Register',
+        ['password', 'Choose a password (at least 8 characters)', 'password', 'new-password'], ['again', 'Password again', 'password', 'new-password']], 'Register',
       function (v) { return call('register', v).then(function (a) { set(a); welcome(); }); });
     if (!code) return;
     call('preview', { code: code }).then(function (r) {

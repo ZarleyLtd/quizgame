@@ -143,7 +143,8 @@ Each question has:
 
 - Claude drafts the library and checks each answer against a source. The starting target is 150 questions.
 - **It must never be committed to GitHub.** The repo is public, so the questions exist only in the database. The admin page can export a backup copy.
-- The admin page hides answers until they are tapped, so the owner can still play.
+- The admin page opens on a menu, and shows questions only when that section is chosen. It hides answers until they are tapped, so the owner can still play.
+- An admin can switch a question off, or delete it for good unless it is being played at that moment.
 - Players can flag a question as wrong or poor. Flagged questions are left out of games until someone reviews them on the admin page.
 
 ### Family questions

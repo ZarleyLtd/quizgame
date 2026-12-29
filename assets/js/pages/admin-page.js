@@ -1,4 +1,4 @@
-/** Admin page: questions, families and accounts. Answers stay hidden until tapped, so the owner can still play. */
+/** Admin page: a menu of sections. Answers stay hidden until tapped, so the owner can still play. */
 (function () {
   'use strict';
 
@@ -31,11 +31,35 @@
       me ? button('Change account', '', function () { Account.menu(); }) : button('Connect', '', function () { Account.connect('This page needs an admin account.'); })]);
   }
 
-  function load() {
+  /* ---------- Main page ---------- */
+
+  /** Opens a section, with a way back to the main page at the top. */
+  function page(title, parts) {
+    Dom.clear(root);
+    Dom.add(root, [button('← Back to Admin main page', 'link back', home), el('h1', '', title), parts]);
+  }
+
+  function home() {
+    function entry(label, about, open) {
+      return el('li', '', button(label, 'quiet', open), el('p', 'hint', about));
+    }
+    Dom.clear(root);
+    Dom.add(root, [el('h1', '', 'Admin'), el('ul', 'sections',
+      entry('Questions', 'See, add, change and delete questions, and check reported ones.', load),
+      entry('Families', 'Set up families who send in their own questions.', showFamilies),
+      entry('Accounts', 'Invite hosts and admins, and reset passwords.', showAccounts),
+      entry('Download a backup', 'Save a copy of every question on this device.', backup),
+      entry('Load from a file', 'Add questions from a backup.', showRestore))]);
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Questions ---------- */
+
+  function load(anchor) {
     return api('list').then(function (r) {
       questions = r.questions;
       draw();
-    }, problem(null));
+    }, problem(anchor && anchor.nodeType ? anchor : null));
   }
 
   /** Family questions appear only when chosen, so that nobody reads them by accident before a game. */
@@ -62,12 +86,9 @@
       }));
     select.setAttribute('aria-label', 'Show');
     select.onchange = function () { filter = select.value; draw(); };
-    Dom.clear(root);
-    [el('h1', '', 'Questions'), el('p', 'hint', 'Answers stay hidden until you tap Show, so that you can still play.'), select,
-      el('div', 'tools', button('Families', 'quiet', showFamilies), button('Accounts', 'quiet', showAccounts), button('Add a question', 'quiet', function () { edit({ accepted: [], samples: [], category: 'General' }); }),
-        button('Download a backup', 'quiet', backup), restore()),
-      el('ul', 'questions', questions.filter(matches).map(item))
-    ].forEach(function (n) { root.appendChild(n); });
+    page('Questions', [el('p', 'hint', 'Answers stay hidden until you tap Show, so that you can still play.'), select,
+      el('div', 'tools', button('Add a question', 'quiet', function () { edit({ accepted: [], samples: [], category: 'General' }); })),
+      el('ul', 'questions', questions.filter(matches).map(item))]);
   }
 
   function item(q) {
@@ -82,7 +103,14 @@
         button(shown ? 'Hide' : 'Show', 'quiet', function () { open[q.id] = !shown; draw(); }),
         shown ? button('Edit', 'quiet', function () { edit(q); }) : null,
         q.flags.length ? button('It\'s fine', 'quiet', function (b) { api('resolve', { id: q.id }).then(load, problem(b)); }) : null,
-        button(q.active ? 'Switch off' : 'Switch on', 'quiet', function (b) { api('active', { id: q.id, active: !q.active }).then(load, problem(b)); })));
+        button(q.active ? 'Switch off' : 'Switch on', 'quiet', function (b) { api('active', { id: q.id, active: !q.active }).then(load, problem(b)); }),
+        button('Delete', 'quiet', function (b) { remove(q, b); })));
+  }
+
+  function remove(q, anchor) {
+    ConfirmDialog.show({
+      message: 'Delete this question for good? "' + q.text + '" To stop using it but keep it, choose Switch off instead.', confirmLabel: 'Delete', danger: true
+    }).then(function (yes) { if (yes) api('delete', { id: q.id }).then(load, problem(anchor)); });
   }
 
   function source(url) {
@@ -161,10 +189,8 @@
       if (!name) return BriefMessage.show('Type a name first', add, { durationMs: 1800 });
       api('family_add', { name: name }).then(drawFamilies, problem(add));
     };
-    Dom.clear(root);
-    Dom.add(root, [el('h1', '', 'Families'),
-      el('p', 'hint', 'Send people the link so that they can send in questions. The host types the code in the lobby to use them.'),
-      el('ul', 'questions', r.families.map(family)), form, button('Back to questions', 'quiet', load)]);
+    page('Families', [el('p', 'hint', 'Send people the link so that they can send in questions. The host types the code in the lobby to use them.'),
+      el('ul', 'questions', r.families.map(family)), form]);
     window.scrollTo(0, 0);
   }
 
@@ -222,15 +248,14 @@
         showInvite(next, role.value, name);
       }, problem(make));
     };
-    Dom.clear(root);
-    Dom.add(root, [el('h1', '', 'Accounts'), el('p', 'hint', 'Hosts can run games. Admins can do everything, including this page. Players need no account.'),
+    page('Accounts', [el('p', 'hint', 'Hosts can run games. Admins can do everything, including this page. Players need no account.'),
       el('ul', 'questions', r.accounts.map(account)),
       r.invites.length ? el('h2', '', 'Invites not used yet') : null,
       r.invites.map(function (i) {
         return el('div', 'row', el('span', '', (i.note || 'No name') + ' (' + Account.roleName(i.role) + '), until ' + when(i.expiresAt)),
           el('span', 'tools', button('Cancel it', 'quiet', function (b) { api('invite_cancel', { id: i.id }).then(drawAccounts, problem(b)); })));
       }),
-      el('h2', '', 'Invite someone'), form, button('Back to questions', 'quiet', load)]);
+      el('h2', '', 'Invite someone'), form]);
     window.scrollTo(0, 0);
   }
 
@@ -287,35 +312,60 @@
       'The code works once, until ' + when(r.expiresAt) + '.');
   }
 
-  function backup() {
+  /* ---------- Backups ---------- */
+
+  function backup(anchor) {
+    ConfirmDialog.show({
+      message: 'Download a backup? It saves every question and answer, including family ones, in a file on this device. Keep it private, and don\'t open it if you want to play.',
+      confirmLabel: 'Download'
+    }).then(function (yes) {
+      if (yes) api('list').then(function (r) { save(r.questions); }, problem(anchor));
+    });
+  }
+
+  function save(all) {
     var a = el('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(questions, null, 2)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
     a.download = 'quizgame-questions-' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
   }
 
-  function restore() {
+  function showRestore() {
     var file = el('input');
     file.type = 'file';
     file.accept = '.json';
     file.hidden = true;
-    var b = button('Load from a file', 'quiet', function () { file.click(); });
+    var result = el('p', '');
+    result.setAttribute('role', 'status');
+    var choose = button('Choose a file', '', function () { file.click(); });
     file.onchange = function () {
       if (!file.files[0]) return;
+      result.textContent = '';
       file.files[0].text().then(function (text) {
-        return api('import', { questions: JSON.parse(text) });
-      }).then(function (r) {
-        return load().then(function () { BriefMessage.show(Dom.plural(r.added, 'question') + ' added', null, { durationMs: 2000 }); });
+        var list = JSON.parse(text);
+        if (!Array.isArray(list)) throw new SyntaxError();
+        return api('import', { questions: list }).then(function (r) {
+          result.textContent = r.added ? Dom.plural(r.added, 'question') + ' added.' : 'Nothing was added, because every question in the file is already here.';
+        });
       }).catch(function (e) {
-        problem(b)(e instanceof SyntaxError ? new Error('That file isn\'t a question backup') : e);
+        problem(choose)(e instanceof SyntaxError ? new Error('That file isn\'t a question backup') : e);
       });
+      file.value = ''; // so that the same file can be chosen again
     };
-    return el('span', '', b, file);
+    page('Load from a file', [
+      el('p', '', 'This adds questions from a backup file, the kind that "Download a backup" saves. Its name starts with quizgame-questions and ends in .json.'),
+      el('ul', '',
+        el('li', '', 'Only questions that aren\'t here already are added. Nothing here is changed or removed.'),
+        el('li', '', 'Questions you have deleted since the backup come back.'),
+        el('li', '', 'If you have changed the wording of a question since, the old version is added as well.'),
+        el('li', '', 'Family questions are added only if that family is still set up.')),
+      choose, file, result]);
+    window.scrollTo(0, 0);
   }
 
   function start() {
-    if (Account.get() && Account.get().role === 'admin') load();
+    if (Account.get() && Account.get().role === 'admin') home();
     else needAccount();
   }
 

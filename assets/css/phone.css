@@ -136,6 +136,10 @@ p.place { font-size: 1.5rem; font-weight: 700; }
 .tools button { width: auto; margin: 0; padding: 0.5rem 0.9rem; font-size: 1rem; }
 .questions { margin: 1rem 0; padding: 0; list-style: none; }
 .questions li { padding: 1rem 0; border-top: 1px solid var(--line); }
+.sections { margin: 1rem 0; padding: 0; list-style: none; }
+.sections li { margin-bottom: 1.25rem; }
+.sections button { margin: 0; text-align: left; }
+.back { width: auto; margin: 0.5rem 0 0; padding: 0.5rem 0; }
 .questions .off { opacity: 0.6; }
 .family-code { color: var(--gold); letter-spacing: 0.2rem; }
 .address { overflow-wrap: anywhere; }
