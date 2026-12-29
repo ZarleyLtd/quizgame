@@ -1,12 +1,51 @@
-/** Start page: enter a room code, or open the TV screen. Invite and reset links open here too. */
+/**
+ * Start page. Players and TVs see a room code box and a button for the TV. People connected with an account see how to
+ * run a game and everything else they can do; admins see more. Invite and reset links open here too.
+ */
 (function () {
   'use strict';
-  var input = document.getElementById('room');
-  document.getElementById('join').onsubmit = function (event) {
-    event.preventDefault();
-    var code = input.value.replace(/[^a-z]/gi, '').toUpperCase();
-    if (code.length !== 4) return BriefMessage.show('The code has four letters', input, { durationMs: 1800 });
-    location.href = 'play.html?room=' + code;
-  };
+
+  var el = Dom.el;
+
+  Array.prototype.forEach.call(document.querySelectorAll('form.join'), function (form) {
+    var input = form.querySelector('input');
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var code = input.value.replace(/[^a-z]/gi, '').toUpperCase();
+      if (code.length !== 4) return BriefMessage.show('The code has four letters', input, { durationMs: 1800 });
+      location.href = 'play.html?room=' + code;
+    };
+  });
+
+  function entry(label, about, open) {
+    var control = typeof open === 'string' ? el('a', 'button quiet', label) : Dom.button(label, 'quiet', open);
+    if (typeof open === 'string') control.href = open;
+    return el('li', '', control, el('p', 'hint', about));
+  }
+
+  function draw() {
+    var me = Account.get();
+    document.getElementById('guest').hidden = !!me;
+    document.getElementById('host').hidden = !me;
+    if (!me) return;
+    var admin = me.role === 'admin';
+    document.getElementById('welcome').textContent = 'Welcome, ' + me.nickname;
+    document.getElementById('address').textContent = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
+    Dom.add(Dom.clear(document.getElementById('options')), admin ? [
+      entry('Accounts', 'Invite hosts and admins, and reset passwords.', 'admin.html#accounts'),
+      entry('Questions', 'See, add, change and delete questions, and check reported ones.', 'admin.html#questions'),
+      entry('Load questions', 'Add many questions at once from a spreadsheet.', 'load.html'),
+      entry('Families', 'Set up families who send in their own questions.', 'admin.html#families'),
+      entry('Download a backup', 'Save a copy of every question on this device.', 'admin.html#backup'),
+      entry('Restore a backup', 'Add back questions from a backup file.', 'admin.html#restore')
+    ] : [
+      entry('Load questions', 'Add your own questions from a spreadsheet.', 'load.html'),
+      entry('Invite a host', 'Let someone else run games too.', Invites.open)
+    ]);
+    Dom.add(document.getElementById('options'), [entry('Your account', 'Change your password, or sign out.', function () { Account.menu(); })]);
+  }
+
+  document.addEventListener('quizgame:account', draw);
+  draw();
   Account.openFromLink();
 })();

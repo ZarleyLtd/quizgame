@@ -1,4 +1,4 @@
-/** Admin page: a menu of sections. Answers stay hidden until tapped, so the owner can still play. */
+/** The admin sections. The main page links to each one, as in admin.html#accounts. Answers stay hidden until tapped, so the owner can still play. */
 (function () {
   'use strict';
 
@@ -31,27 +31,13 @@
       me ? button('Change account', '', function () { Account.menu(); }) : button('Connect', '', function () { Account.connect('This page needs an admin account.'); })]);
   }
 
-  /* ---------- Main page ---------- */
+  /** The main page, shared with hosts, lists the sections. */
+  function home() { location.href = 'index.html'; }
 
   /** Opens a section, with a way back to the main page at the top. */
   function page(title, parts) {
     Dom.clear(root);
-    Dom.add(root, [button('← Back to Admin main page', 'link back', home), el('h1', '', title), parts]);
-  }
-
-  function home() {
-    function entry(label, about, open) {
-      return el('li', '', button(label, 'quiet', open), el('p', 'hint', about));
-    }
-    Dom.clear(root);
-    Dom.add(root, [el('h1', '', 'Admin'), el('ul', 'sections',
-      entry('Accounts', 'Invite hosts and admins, and reset passwords.', showAccounts),
-      entry('Questions', 'See, add, change and delete questions, and check reported ones.', load),
-      entry('Load questions', 'Add many questions at once from a spreadsheet.', function () { location.href = 'load.html'; }),
-      entry('Families', 'Set up families who send in their own questions.', showFamilies),
-      entry('Download a backup', 'Save a copy of every question on this device.', backup),
-      entry('Restore a backup', 'Add back questions from a backup file.', showRestore))]);
-    window.scrollTo(0, 0);
+    Dom.add(root, [button('← Back to main page', 'link back', home), el('h1', '', title), parts]);
   }
 
   /* ---------- Questions ---------- */
@@ -216,14 +202,6 @@
 
   function showAccounts(anchor) { api('accounts').then(drawAccounts, problem(anchor)); }
 
-  function when(date) { return new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
-
-  function link(params) {
-    var url = new URL('index.html', location.href);
-    Object.keys(params).forEach(function (k) { url.searchParams.set(k, params[k]); });
-    return url.href;
-  }
-
   function drawAccounts(r) {
     var role = el('select', '', [['host', 'Host: can run games'], ['admin', 'Admin: can do everything']].map(function (o) {
       var node = el('option', '', o[1]);
@@ -246,14 +224,14 @@
       var name = note.value.trim();
       api('invite_add', { role: role.value, note: name }).then(function (next) {
         drawAccounts(next);
-        showInvite(next, role.value, name);
+        Invites.showInvite(next, role.value, name);
       }, problem(make));
     };
     page('Accounts', [el('p', 'hint', 'Hosts can run games. Admins can do everything, including this page. Players need no account.'),
       el('ul', 'questions', r.accounts.map(account)),
       r.invites.length ? el('h2', '', 'Invites not used yet') : null,
       r.invites.map(function (i) {
-        return el('div', 'row', el('span', '', (i.note || 'No name') + ' (' + Account.roleName(i.role) + '), until ' + when(i.expiresAt)),
+        return el('div', 'row', el('span', '', (i.note || 'No name') + ' (' + Account.roleName(i.role) + '), until ' + Invites.when(i.expiresAt)),
           el('span', 'tools', button('Cancel it', 'quiet', function (b) { api('invite_cancel', { id: i.id }).then(drawAccounts, problem(b)); })));
       }),
       el('h2', '', 'Invite someone'), form]);
@@ -265,12 +243,12 @@
     function sure(message, label, op, body) {
       return function (b) {
         ConfirmDialog.show({ message: message, confirmLabel: label }).then(function (yes) {
-          if (yes) api(op, body).then(function (r) { drawAccounts(r); if (r.code) showReset(r, a.nickname); }, problem(b));
+          if (yes) api(op, body).then(function (r) { drawAccounts(r); if (r.code) Invites.showReset(r, a.nickname); }, problem(b));
         });
       };
     }
     return el('li', a.active ? '' : 'off', el('h2', '', a.nickname),
-      el('p', 'hint', [a.role === 'admin' ? 'Admin' : 'Host', a.me ? 'you' : a.note, 'last used ' + when(a.lastSeen), a.active ? '' : 'switched off'].filter(Boolean).join(' · ')),
+      el('p', 'hint', [a.role === 'admin' ? 'Admin' : 'Host', a.me ? 'you' : a.note, 'last used ' + Invites.when(a.lastSeen), a.active ? '' : 'switched off'].filter(Boolean).join(' · ')),
       a.me ? null : el('div', 'tools',
         a.active ? button('Reset password', 'quiet', sure('Make a reset code for ' + a.nickname + '? You send them a link for choosing a new password. It works for 24 hours.', 'Make a code', 'account_reset', { id: a.id })) : null,
         a.active ? button('Make ' + (other === 'admin' ? 'an admin' : 'a host only'), 'quiet',
@@ -281,47 +259,13 @@
           : function (b) { api('account_active', { id: a.id, active: true }).then(drawAccounts, problem(b)); })));
   }
 
-  /** Shows a new code, the only time it can be seen, with a message that can be sent as it is. */
-  function showCode(title, intro, r, url, message) {
-    function copy(text, label) {
-      return button(label, 'quiet', function (b) {
-        navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Couldn\'t copy it'; });
-      });
-    }
-    Account.show(title, [el('p', '', intro), el('p', 'code-box', r.code),
-      navigator.share ? button('Share the message', '', function () { navigator.share({ text: message }).catch(function () {}); }) : copy(message, 'Copy the message'),
-      copy(r.code, 'Copy the code'), copy(url, 'Copy the link'),
-      el('p', 'hint', 'It works once, until ' + when(r.expiresAt) + '. It is shown only now: if it is lost, make a new one.'),
-      button('Done', '', Account.close)]);
-  }
-
-  function showInvite(r, role, name) {
-    var url = link({ invite: r.code });
-    showCode('Invite' + (name ? ' for ' + name : ''), 'Send this to the person who will ' + (role === 'admin' ? 'be an admin.' : 'run games.'), r, url,
-      'You\'re invited to ' + (role === 'admin' ? 'be an admin' : 'host games') + ' on QuizGame, the party quiz for a TV and phones.\n\n' +
-      '1. Open this link: ' + url + '\n2. Choose a nickname and a password, then tap Register.\n\n' +
-      'If the invite code isn\'t filled in for you, tap Connect, then "Register with an invite code", and enter: ' + r.code + '\n\n' +
-      'The code works once, until ' + when(r.expiresAt) + '.');
-  }
-
-  function showReset(r, nickname) {
-    var url = link({ reset: r.code, handle: nickname });
-    showCode('Reset code for ' + nickname, 'Send this to ' + nickname + '.', r, url,
-      'Here is how to choose a new password for your QuizGame account, ' + nickname + '.\n\n' +
-      '1. Open this link: ' + url + '\n2. Choose a new password, then tap Reset.\n\n' +
-      'If your nickname and the reset code aren\'t filled in for you, tap Connect, then "Forgot password?", and enter your nickname (' + nickname + '), this code and a new password: ' + r.code + '\n\n' +
-      'The code works once, until ' + when(r.expiresAt) + '.');
-  }
-
   /* ---------- Backups ---------- */
 
-  function backup(anchor) {
-    ConfirmDialog.show({
-      message: 'Download a backup? It saves every question and answer, including family ones, in a file on this device. Keep it private, and don\'t open it if you want to play.',
-      confirmLabel: 'Download'
-    }).then(function (yes) {
-      if (yes) api('list').then(function (r) { save(r.questions); }, problem(anchor));
-    });
+  function showBackup() {
+    page('Download a backup', [
+      el('p', '', 'This saves every question and answer, including family ones, in a file on this device.'),
+      el('p', '', 'Keep the file private, and don\'t open it if you want to play.'),
+      button('Download', '', function (b) { api('list').then(function (r) { save(r.questions); }, problem(b)); })]);
   }
 
   function save(all) {
@@ -365,11 +309,16 @@
     window.scrollTo(0, 0);
   }
 
+  var SECTIONS = { accounts: showAccounts, questions: load, families: showFamilies, backup: showBackup, restore: showRestore };
+
   function start() {
-    if (Account.get() && Account.get().role === 'admin') home();
-    else needAccount();
+    var section = SECTIONS[location.hash.slice(1)];
+    if (!Account.get() || Account.get().role !== 'admin') needAccount();
+    else if (section) section();
+    else location.replace('index.html');
   }
 
   document.addEventListener('quizgame:account', start);
+  window.addEventListener('hashchange', start);
   start();
 })();

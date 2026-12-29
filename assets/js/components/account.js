@@ -132,9 +132,7 @@
 
   function welcome() {
     show('Welcome, ' + me.nickname, [
-      el('p', '', 'To run a game, open this site on the TV or a laptop and choose "Show the game on this screen". Then scan the code with this phone.'),
-      el('p', 'hint', 'To keep QuizGame on your home screen, open your browser\'s menu and choose Install or Add to Home Screen.'),
-      pageLink('Load questions', 'load.html'), me.role === 'admin' ? pageLink('Admin page', 'admin.html') : null, button('Done', '', close)]);
+      el('p', '', 'The main page shows how to start a game, and everything else you can do.'), mainLink(), button('Done', '', close)]);
   }
 
   function resetForm(nickname, code) {
@@ -155,11 +153,11 @@
       });
   }
 
-  /** A link to a page for account holders, or nothing on that page itself. */
-  function pageLink(label, page) {
-    if (location.pathname.split('/').pop() === page) return null;
-    var a = el('a', 'button quiet', label);
-    a.href = page;
+  /** A link to the main page, or nothing on that page itself. */
+  function mainLink() {
+    if (/\/(index\.html)?$/.test(location.pathname)) return null;
+    var a = el('a', 'button quiet', 'Main page');
+    a.href = 'index.html';
     return a;
   }
 
@@ -171,8 +169,7 @@
   /** `note` says what signing out would do on this page. */
   function menu(note) {
     show(me.nickname, [hint('You are connected with ' + (me.role === 'admin' ? 'an admin' : 'a host') + ' account.'),
-      pageLink('Load questions', 'load.html'), me.role === 'admin' ? pageLink('Admin page', 'admin.html') : null,
-      /\/(index\.html)?$/.test(location.pathname) ? null : pageLink('Start page', 'index.html'),
+      mainLink(),
       button('Change password', 'quiet', passwordForm),
       button('Use another account', 'quiet', function () { signOut(); connectForm(); }),
       button('Sign out', 'quiet', function () { signOut(); close(); }), hint(note), button('Close', 'link', close)]);

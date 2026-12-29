@@ -23,7 +23,7 @@
 
   function page() {
     Dom.clear(root);
-    Dom.add(root, [el('h1', '', 'Load questions'), Array.prototype.slice.call(arguments)]);
+    Dom.add(root, [button('← Back to main page', 'link back', function () { location.href = 'index.html'; }), el('h1', '', 'Load questions'), Array.prototype.slice.call(arguments)]);
     window.scrollTo(0, 0);
   }
 

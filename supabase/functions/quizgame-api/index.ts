@@ -203,6 +203,7 @@ async function handle(body: Any, ip: string): Promise<Any> {
   if (action === "account") return account(body, ip);
   if (action === "admin") return admin(body);
   if (action === "setter") return setter(body);
+  if (action === "invites") return accountResult(await db("host_invites", body));
   if (action === "bulk") return bulk(body);
   if (action === "tv") return tvView(await settle(await load(body.code)), Date.now());
 

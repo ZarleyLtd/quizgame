@@ -9,30 +9,58 @@
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="assets/css/phone.css?v=6">
+  <link rel="stylesheet" href="assets/css/phone.css?v=7">
   <link rel="stylesheet" href="assets/css/brief-message.css?v=1">
   <link rel="stylesheet" href="assets/css/jp-logo.css?v=1">
+  <link rel="stylesheet" href="assets/css/working-indicator.css?v=1">
 </head>
 <body>
   <header class="brand with-account">QuizGame <small>by</small> <button type="button" class="jp-logo" aria-label="JP logo: tap to replay its animation"><img src="assets/icons/jpLogo-white-rotated-2000.png" alt="JP" width="37" height="22"></button></header>
   <main>
-    <p>Make up an answer that sounds true, then spot the real one.</p>
-    <form id="join">
-      <label for="room">Room code, shown on the TV</label>
-      <input id="room" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <button>Join a game</button>
-    </form>
-    <h2>On the TV</h2>
-    <p>Open this page on the TV or laptop, then choose the button below. Whoever runs the game connects with a host account and scans the code.</p>
-    <a class="button quiet" href="tv.html">Show the game on this screen</a>
+    <div id="guest">
+      <p>Make up an answer that sounds true, then spot the real one.</p>
+      <form class="join">
+        <label for="room">Room code, shown on the TV</label>
+        <input id="room" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button>Join a game</button>
+      </form>
+      <h2>On the TV</h2>
+      <p>Open this page on the TV or laptop, then choose the button below. Whoever runs the game connects with a host account and scans the code.</p>
+      <a class="button quiet" href="tv.html">Show the game on this screen</a>
+    </div>
+    <div id="host" hidden>
+      <h1 id="welcome"></h1>
+      <h2>How it works</h2>
+      <p>The TV asks a question. Everyone makes up a believable wrong answer on their phone, then tries to spot the real one. You score for finding the truth and for fooling other people.</p>
+      <p class="hint">In a hurry? Choose Quick quiz in the settings. The answers are ready-made, and everyone just picks the right one.</p>
+      <h2>Start a game</h2>
+      <ol>
+        <li>On the TV or a laptop, open <strong id="address"></strong> and choose <strong>Show the game on this screen</strong>.</li>
+        <li>Scan the code on that screen with this phone, or type its four letters below. You will be running the game.</li>
+        <li>Everyone else scans the same code. They don't need an account.</li>
+        <li>Choose your settings, then tap <strong>Start the game</strong>.</li>
+      </ol>
+      <form class="join">
+        <label for="host-room">Room code, shown on the TV</label>
+        <input id="host-room" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button>Go to the game</button>
+      </form>
+      <a class="button quiet" href="tv.html">Show the game on this screen</a>
+      <p class="hint">Use this if you are on the TV or laptop now. If the TV's own browser doesn't work, connect a laptop to the TV with an HDMI cable.</p>
+      <h2>More options</h2>
+      <ul id="options" class="sections"></ul>
+      <p class="hint">To keep QuizGame on your home screen, open your browser's menu and choose Install or Add to Home Screen.</p>
+    </div>
   </main>
   <script src="assets/js/config/app-config.js?v=1"></script>
   <script src="assets/js/utils/dom.js?v=1"></script>
   <script src="assets/js/utils/api.js?v=1"></script>
   <script src="assets/js/utils/brief-message.js?v=1"></script>
+  <script src="assets/js/utils/working-indicator.js?v=1"></script>
   <script src="assets/js/components/brand.js?v=1"></script>
   <script src="assets/js/components/jp-logo.js?v=1"></script>
-  <script src="assets/js/components/account.js?v=3"></script>
-  <script src="assets/js/pages/index-page.js?v=2"></script>
+  <script src="assets/js/components/account.js?v=4"></script>
+  <script src="assets/js/components/invites.js?v=1"></script>
+  <script src="assets/js/pages/index-page.js?v=3"></script>
 </body>
 </html>

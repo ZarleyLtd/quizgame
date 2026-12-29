@@ -148,7 +148,7 @@ Each question has:
 
 - Claude drafts the library and checks each answer against a source. The starting target is 150 questions.
 - **It must never be committed to GitHub.** The repo is public, so the questions exist only in the database. The admin page can export a backup copy.
-- The admin page opens on a menu, and shows questions only when that section is chosen. It hides answers until they are tapped, so the owner can still play.
+- The admin sections open from the main page. The questions section hides answers until they are tapped, so the owner can still play.
 - An admin can switch a question off, or delete it for good unless it is being played at that moment.
 - Players can flag a question as wrong or poor. Flagged questions are left out of games until someone reviews them on the admin page.
 
@@ -173,7 +173,7 @@ Each question has:
 
 ## 5a. Accounts
 
-Accounts follow the shared Connect pattern (`cursor-sites-shared/account/USER_ACCOUNT.md`): a nickname and password, one-time invites, and reset codes from an admin.
+Accounts follow the shared Connect pattern (`cursor-sites-shared/account/USER_ACCOUNT.md`): a nickname and password, one-time invites, and reset codes from an admin. Hosts can invite other hosts, but not admins, and can have up to 10 unused invites. Switching a host off cancels them.
 
 | Who | Can do |
 |---|---|
@@ -222,7 +222,7 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 
 | Page | Purpose |
 |---|---|
-| `index.html` | Join with a room code, or open the TV screen |
+| `index.html` | Join with a room code, or open the TV screen. For hosts and admins, the main page: how the game works, how to start one, and everything else they can do. Admins see more |
 | `tv.html` | Shared display. Creates a room if the address has none |
 | `play.html?room=` | Player's phone, including the host controls |
 | `submit.html?family=` | Send in family questions |
