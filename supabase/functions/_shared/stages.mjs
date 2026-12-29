@@ -15,6 +15,7 @@ const QUICK_REVEAL_MS = 1500;
 export const PHRASE_MS = 2600; // longer than any phrase that introduces a question
 const LETTER_MS = 65; // about 15 letters a second, a comfortable reading speed
 const PAUSE_MS = 1800; // between the question and the answers
+const TALLY_MS = 5000; // the TV adds up the final scores before phones may show who won
 // Allowances for reading aloud. Nobody has to report when the voice has finished.
 const READ_START_MS = 1000;
 const READ_LETTER_MS = 75;
@@ -237,6 +238,7 @@ function common(snap, now) {
   if (question && game.stage !== 'lobby' && game.stage !== 'final') {
     view.question = { text: question.text, category: question.category, setBy: question.setter_name || null };
   }
+  if (game.stage === 'final') view.winnerAt = view.stageAt + TALLY_MS;
   if (game.stage === 'write' || game.stage === 'vote') {
     view.progress = progress(snap);
     view.sittingOut = setterOf(snap);

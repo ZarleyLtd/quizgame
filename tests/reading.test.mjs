@@ -49,6 +49,11 @@ test('sound and reading can change during a game', () => {
   assert.equal(R.mergeSettings(s, { read: 'radio' }).read, 'phone');
 });
 
+test('phones wait for the TV to add up the final scores', () => {
+  assert.equal(S.playerView(snap('final', {}, []), people[1], now).winnerAt, now + 5000);
+  assert.equal(S.playerView(snap('lobby', {}, []), people[1], now).winnerAt, undefined);
+});
+
 test('no voices, whatever a game has saved, while they are switched off', () => {
   R.VOICES.phrases = R.VOICES.reading = false;
   const s = snap('lobby', { phrases: true, read: 'tv' });

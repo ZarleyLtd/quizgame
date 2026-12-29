@@ -146,9 +146,9 @@
   /** This player set the question, so they take no part in it. */
   function sittingOut() { return view.sittingOut === view.me.id; }
 
-  /** The TV is still asking the question, or about to show the answers. Phones wait, so that everyone looks up. */
+  /** The TV is still asking the question, about to show the answers, or adding up the final scores. Phones wait, so that everyone looks up. */
   function tvFirst() {
-    return sync.now() < (view.stage === 'write' ? view.startAt : view.stage === 'vote' ? view.answersAt : 0);
+    return sync.now() < (view.stage === 'write' ? view.startAt : view.stage === 'vote' ? view.answersAt : view.stage === 'final' ? view.winnerAt : 0);
   }
 
   function lookUp() { section('look', 0, function () { return el('p', 'watch', 'Watch the TV'); }); }
@@ -580,6 +580,10 @@
   }
 
   function final() {
+    if (tvFirst()) {
+      section('place', 'tally', function () { return [el('h2', '', 'Watch the TV'), el('p', 'hint', 'Adding up the final scores…')]; });
+      return;
+    }
     section('place', [view.players, view.teams], function () { return [el('h2', '', 'Game over')].concat(place()); });
     if (view.me.isHost) section('again', 0, function () { return another('big'); });
   }

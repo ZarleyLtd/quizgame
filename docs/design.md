@@ -14,7 +14,7 @@ The main decisions are listed in [section 11](#11-main-decisions).
 2. Players scan the code and enter a name. The first person to join who is connected to a host or admin account is the **host**, who runs the game from their phone (section 5a).
 3. The host chooses the main settings: game mode, individual or team play, number of questions and, optionally, a family code (section 5). Everything else has a default.
 4. Each question goes through the stages below.
-5. After the last question, the TV shows the winners. The host can start another game with the same players.
+5. After the last question, the TV adds up the final scores, then announces the winners. The host can start another game with the same players.
 
 | Stage | TV | Phone | Ends when |
 |---|---|---|---|
@@ -196,7 +196,7 @@ What the page needs:
 - **Simple code:** TV browsers can be much older than phone browsers. The owner's Samsung runs a 2017 one (Chromium 56), so the TV page must work in that.
 - **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
-- **Sound:** short effects on the TV, made in the browser, on by default. The game must make sense without them. If the browser blocks sound, the lobby shows a **Turn sound on** button.
+- **Sound:** short effects on the TV, made in the browser, on by default. A "ding-ding" warns that ten seconds are left. The game must make sense without them. If the browser blocks sound, the lobby shows a **Turn sound on** button.
 - **Typing out the question:** the TV types each question letter by letter, about 15 letters a second, with soft clicks. Phones say "Watch the TV" until it has finished, and only then does the timer start. When voting opens, all the answers appear together. In Quick quiz they follow a pause of about two seconds.
 - **Spoken phrases:** switched off until there are recordings of real voices, because the owner found the computer voice too artificial (29 December 2026). The suggested lines and how to add recordings are in `docs/phrases.md`.
 - **Movement:** answers, reveals and winners animate, and the scoreboard shows who moved up. Nothing animates for people who have asked their device for less movement.

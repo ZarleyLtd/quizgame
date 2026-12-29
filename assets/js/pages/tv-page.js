@@ -18,6 +18,8 @@
   var named = '';       // the wrong answer whose author has been announced
   var lastTick = 0;
   var askedScene = '';  // the question last introduced
+  var TALLY_MS = 4000;  // how long the final scores add up before the winner is announced
+  var tally = {};
   var typing = null;    // the question being typed out
   var voiceProblem = '';
 
@@ -253,7 +255,7 @@
   }
 
   /** Starts each row where it was before the question, then moves it to its new place while the score counts up. */
-  function animateBoards() {
+  function animateBoards(hold, length) {
     Array.prototype.forEach.call(root.querySelectorAll('.board'), function (list) {
       var rows = Array.prototype.slice.call(list.children);
       var places = rows.map(function (li) { return li.getBoundingClientRect(); });
@@ -265,16 +267,16 @@
       });
       setTimeout(function () {
         rows.forEach(function (li) {
-          li.style.transition = 'transform 0.9s';
+          li.style.transition = 'transform ' + length / 1000 + 's';
           li.style.transform = '';
         });
         var began = Date.now();
         var timer = setInterval(function () {
-          var part = Math.min(1, (Date.now() - began) / 900);
+          var part = Math.min(1, (Date.now() - began) / length);
           rows.forEach(function (li) { li.querySelector('.score').textContent = number(Math.round(li.was + (li.now - li.was) * part)); });
           if (part === 1) clearInterval(timer);
         }, 40);
-      }, 900);
+      }, hold);
     });
   }
 
@@ -313,7 +315,14 @@
     return [header(false), el('h1', '', 'Scores'), board()];
   }
 
-  function final() {
+  /** The scores are added up before the winner is announced. Timed from when this screen first shows them. */
+  function finalAt() {
+    if (tally.game !== view.gameNo) tally = { game: view.gameNo, until: scene ? sync.now() + TALLY_MS : 0 };
+    return { step: sync.now() < tally.until ? 'tally' : 'won' };
+  }
+
+  function final(at) {
+    if (at.step === 'tally') return [el('h1', 'winner', 'Final scores'), board()];
     var top = view.settings.teams ? view.teams : view.players;
     var winners = top.filter(function (x) { return x.rank === 1; }).map(function (x) {
       return view.settings.teams ? TEAMS[x.team] : x.name;
@@ -340,8 +349,9 @@
     var asks = stage === 'write' || (stage === 'vote' && isQuick());
     if (stage === 'write' || stage === 'vote') rememberScores();
     if (reloaded) return;
-    if (stage === 'scores' || stage === 'final') animateBoards();
-    if (stage === 'final' && view.players.length && view.players[0].score) confetti();
+    if (stage === 'scores') animateBoards(900, 900);
+    if (at.step === 'tally') animateBoards(900, 2200);
+    if (at.step === 'won' && view.players.length && view.players[0].score) confetti();
 
     if (stage === 'write' || stage === 'vote') {
       if (at.step === 'ask' || askedScene !== view.gameNo + ' ' + view.roundNo + ' ' + stage) {
@@ -357,7 +367,7 @@
     } else if (stage === 'reveal') {
       if (at.step === 'intro') phrase(isQuick() ? 'answer' : 'reveal');
       else sound(at.step === 'truth' ? 'truth' : 'lie');
-    } else if (stage === 'scores') {
+    } else if (stage === 'scores' || at.step === 'tally') {
       sound('scores');
       phrase('scores');
     } else if (stage === 'final') {
@@ -380,7 +390,8 @@
   /** Redraws only when something visible has changed. */
   function draw() {
     if (!view) return;
-    var at = view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' ? askingAt() : { step: '' };
+    var at = view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' ? askingAt()
+      : view.stage === 'final' ? finalAt() : { step: '' };
     var looks = JSON.stringify([view, at, voiceProblem], function (k, v) {
       return k === 'now' || k === 'version' ? undefined : v;
     });
@@ -411,7 +422,7 @@
       var waiting = !view.paused && sync.now() < view.startAt;
       clockNode.textContent = view.paused ? 'Paused' : waiting ? (view.speech || view.settings.read === 'phone' ? 'Listen' : '') : left === null ? '' : left;
       if (!view.paused && !waiting && left && left <= 5 && left !== lastTick) sound('tick');
-      if (!view.paused && !waiting && left === 10 && left !== lastTick) phrase('hurry');
+      if (!view.paused && !waiting && left === 10 && left !== lastTick) { sound('warning'); phrase('hurry'); }
       lastTick = left;
       clockNode.className = 'clock' + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
     }
