@@ -51,7 +51,8 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 - **Name:** the host can name the game in the lobby, in up to 30 characters. The name shows on the TV and on every phone throughout. It isn't remembered for the next room.
 - **Remembered:** the host's phone keeps the other settings last used, with a "Reset to defaults" button.
 - **Fixed during a game:** once a game has started, only the name, timings, problem reports, typing out, sounds, spoken phrases and reading aloud can change, so that every question is scored the same way.
-- **The TV lobby** lists the three ways to play rather than the settings, because the host may not have chosen yet.
+- **The TV lobby** lists the three ways to play until someone is running the game. Then it shows what the host has chosen so far: the game, its length, teams and subjects, changing as they do.
+- **Two addresses:** the TV lobby gives players the main page's address. `/tv` is only for the TV, because opening it starts a new room.
 - **Team play:** the number of wrong answers shown is rounded so that every team has the same number.
 
 The rest of this document describes the default settings.

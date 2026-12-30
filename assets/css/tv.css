@@ -111,7 +111,9 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .foot { margin: 0.4rem 0 0; font-size: 1.8rem; }
 .games { display: flex; justify-content: space-between; margin-top: 0.8rem; }
 .games p { margin: 0; color: #cbbbe0; font-size: 2rem; line-height: 1.3; }
+.subjects { flex: none; max-height: 4.4rem; margin: 0.8rem 0 0; overflow: hidden; font-size: 1.7rem; line-height: 2.2rem; }
 .stage-lobby .foot { margin-top: 1.8rem; }
+.stage-lobby .subjects + .foot { margin-top: 0.8rem; }
 .games strong { display: block; color: #ffd23f; font-size: 2.4rem; }
 .stage-lobby .columns { flex: 1; }
 /* The host's name for the game */
@@ -146,7 +148,14 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .team-columns { display: flex; flex-wrap: wrap; }
 .team-box { width: 18rem; margin: 0 1.4rem 1rem 0; border-top: 0.4rem solid; }
 .team-box h3 { margin: 0.4rem 0; font-size: 2.2rem; }
-.team-box p { margin: 0; color: #fff; font-size: 1.8rem; line-height: 1.3; }
+.team-box p { margin: 0; overflow: hidden; color: #fff; font-size: 1.8rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.team-columns.small p { font-size: 1.6rem; line-height: 1.25; }
+.two.small .team-box { width: 29rem; }
+.two.small .team-box p { display: inline-block; width: 50%; vertical-align: top; }
+.four .team-box { width: 14rem; margin-right: 1.1rem; }
+.six .team-box { width: 9.4rem; margin-right: 0.7rem; }
+.six .team-box h3 { font-size: 1.9rem; }
+.team-columns.six p { font-size: 1.5rem; }
 
 .bar { display: flex; align-items: center; height: 4rem; padding-left: 18rem; margin-bottom: 1.6rem; color: #cbbbe0; font-size: 1.8rem; }
 .bar .double { margin-left: 2rem; padding: 0.2rem 1.4rem; border-radius: 2rem; background: #ff6b6b; color: #24123a; font-weight: 700; }

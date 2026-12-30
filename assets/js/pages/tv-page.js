@@ -106,12 +106,43 @@
 
   /* ---------- Stages ---------- */
 
-  /** The ways to play. The lobby shows them all, because the host may not have chosen yet. */
-  var GAMES = [['Bluff', 'Make up answers and fool each other'], ['Quick quiz', 'Choose the right answer'],
-    ['QuizMaster', 'A pub quiz, with a host in charge']];
+  var GAMES = { bluff: ['Bluff', 'Make up answers and fool each other'], quick: ['Quick quiz', 'Choose the right answer'],
+    master: ['QuizMaster', 'A pub quiz, with a host in charge'] };
 
-  function games() {
-    return el('div', 'games', GAMES.map(function (g) { return el('p', '', el('strong', '', g[0]), g[1]); }));
+  function facts(list) {
+    return el('div', 'games', list.map(function (g) { return el('p', '', el('strong', '', g[0]), g[1]); }));
+  }
+
+  function someOf(list) {
+    return list.length > 5 ? list.slice(0, 4).join(', ') + ' and ' + (list.length - 4) + ' more' : list.join(', ');
+  }
+
+  function seconds(n) { return n ? n + ' seconds' : 'no limit'; }
+
+  /** What the questions are about: one line for the whole game, or for each round in QuizMaster mode. */
+  function subjects() {
+    var s = view.settings;
+    if (!isMaster()) {
+      return (view.family && s.source === 'family' ? view.family.name + ' family questions first, then: ' : 'Questions about: ') +
+        (s.categories.length ? someOf(s.categories) : 'a bit of everything');
+    }
+    var rounds = [];
+    for (var i = 0; i < s.rounds; i++) {
+      var c = s.roundCategories[i];
+      rounds.push(c === '*family' ? (view.family ? view.family.name + ' family' : 'Family') + ' questions' : c || 'Mixed');
+    }
+    if (rounds.every(function (c) { return c === rounds[0]; })) return (rounds.length > 1 ? 'Every round: ' : 'Round 1: ') + rounds[0];
+    return 'Rounds:  ' + rounds.map(function (c, n) { return (n + 1) + '. ' + c; }).join('  ·  ');
+  }
+
+  /** The ways to play, until there is a host. Then what the host has chosen so far, which changes as they do. */
+  function choices() {
+    var s = view.settings;
+    if (!host()) return facts([GAMES.bluff, GAMES.quick, GAMES.master]);
+    var length = isMaster() ? [Dom.plural(s.rounds, 'round'), Dom.plural(s.perRound, 'question') + ' in each']
+      : [Dom.plural(s.questions, 'question'), isQuick() ? 'Time to answer: ' + seconds(s.voteSecs) : 'Time to write: ' + seconds(s.writeSecs)];
+    return [facts([GAMES[s.mode], length, s.teams ? [s.teams + ' teams', isMaster() ? 'One answer sheet each' : 'Choose yours on your phone'] : ['No teams', 'Everyone for themselves']]),
+      el('p', 'subjects', subjects())];
   }
 
   /** Whether the question is still being asked, or everything for this stage is on screen. */
@@ -150,7 +181,7 @@
     var byJoin = view.players;
     var people;
     if (view.settings.teams) {
-      people = el('div', 'team-columns');
+      people = el('div', 'team-columns' + (byJoin.length > 14 ? ' small' : '') + (['', '', ' two', '', ' four', ' six', ' six'][view.settings.teams] || ''));
       for (var t = 1; t <= view.settings.teams; t++) {
         var members = byJoin.filter(function (p) { return p.team === t; });
         people.appendChild(el('div', 'team-box team-' + t, el('h3', '', TEAMS[t] + ' ', el('small', '', members.length)),
@@ -164,7 +195,7 @@
       el('div', 'columns',
         el('div', 'join',
           qrCode(folder() + 'play.html?room=' + view.code),
-          el('p', '', 'Scan to join, or go to'),
+          el('p', '', 'Scan, or on your phone go to'),
           el('p', 'address', folder().replace(/^https?:\/\//, '').replace(/\/$/, '')),
           el('p', 'code', view.code)),
         el('div', 'people',
@@ -172,7 +203,7 @@
           gameName(),
           el('p', 'lead', view.players.length ? Dom.plural(view.players.length, 'player') + ' in' : 'Waiting for the first player'),
           people)),
-      view.players.length > 25 ? null : games(), // a crowd's names need the room
+      view.players.length > 25 ? null : choices(), // a crowd's names need the room
       el('p', 'foot dim', voiceProblem || (leader ? leader.name + (isMaster() ? ' is the quizmaster' : ' starts the game') : 'Waiting for someone with a host account to run the game'))
     ];
   }
@@ -486,7 +517,7 @@
       root.className = 'screen stage-' + view.stage + (more ? ' more' : isNew ? ' enter' : naming ? ' named' : '');
       brand.className = 'brand at-' + view.stage;
       full.className = 'at-' + view.stage;
-      STAGES[view.stage](at).forEach(function (node) { if (node) root.appendChild(node); });
+      Dom.add(root, STAGES[view.stage](at));
       if (isNew) onScene(at, !last);
       else if (naming) sound('author');
       else if (view.stage === 'lobby' && Object.keys(seen).length > known) sound('join');
