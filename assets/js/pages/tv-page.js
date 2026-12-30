@@ -77,7 +77,7 @@
     return el('div', 'bar',
       el('div', 'where', gameName(),
         isMaster() ? el('span', '', 'Round ' + view.quiz.round + ' of ' + view.quiz.rounds + ': ' + view.quiz.category +
-        (view.quiz.at && view.question ? '  ·  Question ' + view.quiz.at + ' of ' + view.quiz.count : '')) :
+        (view.quiz.at && view.question && !view.quiz.closing ? '  ·  Question ' + view.quiz.at + ' of ' + view.quiz.count : '')) :
           el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
         (view.question && view.question.setBy ? ', set by ' + view.question.setBy : ''))),
       doubled ? el('span', 'double', 'Double points') : null,
@@ -248,6 +248,12 @@
     if (!view.question) {
       return [header(false), el('div', 'middle', el('p', 'lead', 'Round ' + q.round + (q.last && q.rounds > 1 ? ', the last one' : '')), el('h2', 'question', q.category),
         el('p', 'lead', Dom.plural(q.count, 'question')))];
+    }
+    if (q.closing) {
+      var bar = header(false);
+      clockNode = el('p', 'clock final');
+      return [bar, el('div', 'middle', el('h2', 'question', 'Last chance to change your answers!'), clockNode,
+        el('p', 'lead', 'Answers lock when the countdown ends'))];
     }
     var done = view.progress.done;
     var side = picture();
@@ -454,7 +460,7 @@
 
     if (stage === 'quiz' || stage === 'check') {
       if (at.step === 'ask') sound('question');
-      else if (!view.question) sound('vote');
+      else if (!view.question || at.step === 'closing') sound('vote');
     } else if (stage === 'answers') {
       if (at.step === 'truth') sound('truth');
     } else if (stage === 'write' || stage === 'vote') {
@@ -494,7 +500,7 @@
   /** Redraws only when something visible has changed. */
   function draw() {
     if (!view) return;
-    var at = view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' || (view.stage === 'quiz' && view.question) ? askingAt()
+    var at = view.stage === 'quiz' && view.quiz.closing ? { step: 'closing' } : view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' || (view.stage === 'quiz' && view.question) ? askingAt()
       : view.stage === 'answers' ? { step: sync.now() < view.revealAt ? 'intro' : 'truth' }
       : view.stage === 'final' ? finalAt() : { step: '' };
     var looks = JSON.stringify([view, at, voiceProblem], function (k, v) {
@@ -537,7 +543,7 @@
       if (!view.paused && !waiting && left === 10 && left !== lastTick) { sound('warning'); phrase('hurry'); }
       lastTick = left;
       music = view.settings.music && !isMaster() && !view.paused && !waiting && (left === null || left > 10) && !Clip.playing();
-      clockNode.className = 'clock' + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
+      clockNode.className = 'clock' + (view.stage === 'quiz' && view.quiz.closing ? ' final' : '') + (view.paused ? ' paused' : '') + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
     }
     Music.want(music); // it stops for the ding-ding
   }

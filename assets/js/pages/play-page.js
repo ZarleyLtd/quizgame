@@ -193,7 +193,7 @@
         el('span', 'score', view.stage === 'lobby' ? 'Room ' + code : view.me.out ? 'Quizmaster' : number(score))];
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
-    if (view.stage === 'quiz') section('clock', [view.me.isHost, view.paused, !!view.deadline], quizClock);
+    if (view.stage === 'quiz') section('clock', [view.me.isHost, view.paused, !!view.deadline, view.quiz.closing], quizClock);
     STAGES[view.stage](shown);
     section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.quizSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
@@ -203,6 +203,7 @@
   /** The time left for a QuizMaster question. The quizmaster's stays in view, with a button to pause it. */
   function quizClock() {
     var timed = view.paused || view.deadline;
+    if (view.quiz.closing && !view.paused && !view.me.isHost && navigator.vibrate) { try { navigator.vibrate(200); } catch (e) {} }
     return [el('p', 'clock'), view.me.isHost && timed ? button(view.paused ? 'Carry on' : 'Pause', view.paused ? '' : 'quiet', function (b) {
       act(b, view.paused ? 'resume' : 'pause');
     }) : null];
@@ -212,6 +213,7 @@
   function countdown(left) {
     if (view.paused) return 'Paused';
     if (left === null) return '';
+    if (view.quiz.closing) return left ? 'Answers lock in ' + left + ' s' : 'Locking the answers…';
     if (sync.now() < view.startAt) return view.me.isHost ? 'The TV is asking the question' : '';
     if (!view.me.isHost) return left + ' s';
     return view.quiz.shown < view.quiz.count ? 'Next question in ' + left + ' s' : left + ' s left for the last question';
@@ -224,7 +226,7 @@
     var early = !view.paused && sync.now() < view.startAt;
     if (view.stage === 'quiz') part.node.firstChild.textContent = countdown(left);
     else part.node.firstChild.textContent = view.paused ? 'Paused' : early ? '' : left === null ? '' : left + ' s';
-    part.node.className = 'clock' + (part.node.children.length > 1 ? ' master' : '') + (left !== null && left <= 10 && !early ? ' hurry' : '');
+    part.node.className = 'clock' + (part.node.children.length > 1 ? ' master' : '') + (view.stage === 'quiz' && view.quiz.closing ? ' closing' : '') + (left !== null && left <= 10 && !early ? ' hurry' : '');
     // Send a half-finished answer rather than lose it.
     if (view.stage === 'write' && left === 0 && !view.me.answer && !sittingOut() && draft.trim() && !tick.sent) {
       tick.sent = true;

@@ -11,6 +11,7 @@
   function create(game) {
     var opened = {};     // questions the quizmaster has opened or closed, by id
     var unfolded = {};   // questions that were open when the checking began, which stay open as they are marked
+    var finalSecs = 30;  // for the final countdown
     var past = null;     // an earlier round being looked at: { round, marking }
 
     function quiz() { return game.view().quiz; }
@@ -68,7 +69,7 @@
         q.answers.map(function (a) { return answer(q, a, round); }),
         q.missing.length ? el('p', 'hint', 'No answer: ' + q.missing.join(', ')) : null,
         q.look && round === quiz().round ? button('These marks are right', 'quiet', function (b) { act(b, 'quizSeen', seen([q])); }) : null,
-        current && q.no !== quiz().at ? button('Show it on the TV again', 'link', function (b) { act(b, 'quizShow', { to: q.no }); }) : null);
+        current && q.no !== quiz().at && !quiz().closing ? button('Show it on the TV again', 'link', function (b) { act(b, 'quizShow', { to: q.no }); }) : null);
       box.dataset.id = q.id;
       box.open = opened[q.id] === undefined ? open : opened[q.id];
       // Only a tap counts, not the browser reporting how the box was drawn.
@@ -112,6 +113,25 @@
       });
     }
 
+    /** After the last question: a last chance for everyone to change their answers, then the round locks by itself. */
+    function closing() {
+      if (quiz().closing) {
+        return [el('p', '', 'The final countdown is on the TV and everyone\'s phones. The answers lock when it ends.'),
+          button('Stop the countdown', 'quiet', function (b) { act(b, 'quizFinal', { secs: 0 }); }), complete('link', 0)];
+      }
+      var select = el('select', '', [15, 30, 60, 90, 120].map(function (n) {
+        var o = el('option', '', n + ' seconds');
+        o.value = n;
+        o.selected = n === finalSecs;
+        return o;
+      }));
+      select.onchange = function () { finalSecs = Number(select.value); };
+      return el('div', 'secret', el('p', 'hint', 'Give everyone a last chance to change their answers. They lock when the countdown ends.'),
+        el('label', 'row', el('span', '', 'Final countdown'), select),
+        button('Start the final countdown', 'big', function (b) { act(b, 'quizFinal', { secs: finalSecs }); }),
+        complete('link', 0));
+    }
+
     function asking() {
       var v = game.view();
       var list = v.marking;
@@ -123,10 +143,10 @@
         quiz().short && !quiz().shown ? el('p', 'flag', 'There are only ' + Dom.plural(quiz().count, 'unused question') + ' for this round.') : null,
         el('p', 'hint', now ? 'Question ' + now.no + ' of ' + quiz().count + ' is on the TV.' :
           'The TV is showing the name of the round.' + (secs ? ' Once you show question 1, the others follow by themselves. You can pause at any time.' : '')),
-        quiz().timeUp ? el('p', 'flag', 'Time is up, and that was the last question. Answers can still be changed until you complete the round.') : null,
+        quiz().timeUp && !quiz().closing ? el('p', 'flag', 'That was the last question. Answers can still be changed until the round is completed.') : null,
         next ? el('div', 'secret', el('p', 'hint', 'Next, question ' + next.no), about(next),
           button('Swap it for another', 'link', function (b) { act(b, 'quizSwap', { id: next.id }); })) : null,
-        next ? button('Show question ' + next.no, 'big', function (b) { act(b, 'quizShow', { to: next.no }); }) : complete('big', 0),
+        next ? button('Show question ' + next.no, 'big', function (b) { act(b, 'quizShow', { to: next.no }); }) : closing(),
         quiz().shown ? [el('h2', '', 'Answers so far'), el('p', 'hint', 'Green is right, red is wrong. Tap an answer to change it, for everyone who gave it.'),
           list.slice(0, quiz().shown).reverse().map(function (q) { return question(q, q.no === quiz().at, quiz().round); })] : null,
         next && quiz().shown ? complete('link', left) : null];

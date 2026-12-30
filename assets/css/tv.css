@@ -162,6 +162,9 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .bar .room { margin-left: auto; }
 .bar .clock { min-width: 7rem; margin-left: 2.5rem; color: #ffd23f; font-size: 4rem; font-weight: 700; line-height: 1; text-align: right; }
 .bar .hurry { color: #ff8080; }
+.clock.final { min-height: 22rem; margin: 0; color: #ffd23f; font-size: 22rem; font-weight: 700; line-height: 1; }
+.clock.final.paused { font-size: 12rem; line-height: 22rem; }
+.clock.final.hurry { color: #ff8080; }
 .question { font-size: 5rem; }
 .lengthy { font-size: 3.2rem; }
 .faded { color: #cbbbe0; font-size: 2.8rem; }

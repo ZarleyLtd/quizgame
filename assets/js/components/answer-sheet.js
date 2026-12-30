@@ -180,6 +180,8 @@
     /** Call often: a question opens on the phone when the TV has finished asking it. */
     function tick(force) {
       if (!view) return;
+      // The answers are about to lock, so save what is being typed.
+      if (view.quiz.closing && view.deadline && now() >= view.deadline) pages.forEach(flush);
       var count = ready();
       var fresh = count !== readied;
       if (!fresh && !force) return;

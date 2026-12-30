@@ -131,6 +131,7 @@ const MASTER: Record<string, (s: Any, b: Any) => Any> = {
     if (!question) throw new UserError("There are no other unused questions in this category");
     return Master.swapPatch(s, String(b.id), question);
   },
+  quizFinal: (s, b) => sameRound(s, b) ? Master.finalPatch(s, Number(b.secs), Date.now()) : null,
   quizComplete: (s, b) => sameRound(s, b) ? Master.completePatch(s, Date.now()) : null,
   async quizMark(s, b) {
     const patch = Master.markPatch(await withRound(s, b.round), b);
@@ -219,7 +220,7 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
     const settings = mergeSettings(s.game.settings, b.settings, s.game.stage !== "lobby");
     const patch: Any = { game: { settings } };
     // Switching the timer off stops the one that is running. Other changes start with the next question.
-    if (s.game.stage === "quiz" && !settings.quizSecs) Object.assign(patch.game, { deadline: null, paused: false, left_ms: null });
+    if (s.game.stage === "quiz" && !settings.quizSecs && !s.game.quiz.closing) Object.assign(patch.game, { deadline: null, paused: false, left_ms: null });
     if (settings.teams && settings.teams !== s.game.settings.teams) patch.players = shuffleTeams(playing(s, settings), settings.teams);
     return patch;
   },

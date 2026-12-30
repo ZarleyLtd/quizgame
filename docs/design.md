@@ -81,7 +81,8 @@ A pub quiz. The host is the **quizmaster**, who asks the questions and marks the
 - **Settings:** 1 to 10 rounds of 1 to 15 questions, and a category for each round (or Mixed, or the family's own questions). Usually 4 rounds of 5. The category of a later round can be changed between rounds.
 - **Teams** share one answer sheet. Anyone in the team can fill it in, and everyone in it sees the changes and who made them. Without teams, each player has a sheet.
 - **Points:** one for each right answer. There are no doubled questions or scaling for short-handed teams.
-- **Timer:** the quizmaster shows each round's first question. After that, the next one follows when the time for each question is up (usually 60 seconds, or no limit). The quizmaster can pause it or move on early, and showing an earlier question again pauses it. Answers stay open until the round is completed, which the timer never does. No music plays, because the quizmaster may be talking.
+- **Timer:** the quizmaster shows each round's first question. After that, the next one follows when the time for each question is up (usually 60 seconds, or no limit). The quizmaster can pause it or move on early, and showing an earlier question again pauses it. Answers stay open until the round is completed, which this timer never does. No music plays, because the quizmaster may be talking.
+- **Final countdown:** after a round's last question, the quizmaster can start a countdown of 15 to 120 seconds. It fills the TV and shows on every phone, so that people can finish or change their answers. The answers lock when it ends. The quizmaster can pause or stop it, or complete the round without one.
 
 Each round goes through these stages, moved on by the quizmaster:
 

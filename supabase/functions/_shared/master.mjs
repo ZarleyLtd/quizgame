@@ -2,9 +2,10 @@
  * QuizMaster mode: rounds of questions with typed answers, run and marked by a host who doesn't play. Pure functions
  * over the snapshot from quizgame.load_game, whose `sheet` is one round's questions and everyone's answers to them.
  * Stages: lobby → (quiz → check → answers → scores) × rounds → final.
- * game.quiz: { round, count, shown, at, fresh, timeUp, short, skipped, checked: [round], scores: { round: { entrant: n } } }
+ * game.quiz: { round, count, shown, at, fresh, timeUp, closing, short, skipped, checked: [round], scores: { round: { entrant: n } } }
  *   shown = questions asked so far, at = the one on the TV (0 = the round's title), fresh = it hasn't been on before,
- *   timeUp = the last question's timer has run out, and the quizmaster has yet to complete the round.
+ *   timeUp = the last question's timer has run out, and the quizmaster has yet to complete the round,
+ *   closing = the final countdown is on, after which the round is completed.
  * An entrant is a player's id, or in team play "t" and the team's number: a team shares one answer sheet.
  */
 import { answerKey, fillTeams, isTooClose } from './rules.mjs';
@@ -167,7 +168,7 @@ export function openRound(snap, round, questions, now) {
 export function showPatch(snap, to, now) {
   const { quiz } = snap.game;
   const row = snap.sheet[to - 1];
-  if (snap.game.stage !== 'quiz' || !row || to > quiz.shown + 1 || to === quiz.at) return null;
+  if (snap.game.stage !== 'quiz' || quiz.closing || !row || to > quiz.shown + 1 || to === quiz.at) return null;
   const fresh = to > quiz.shown;
   const settings = S.settingsOf(snap);
   const timer = fresh
@@ -189,11 +190,19 @@ export function isDue(snap, now) {
   return stage === 'quiz' && !paused && !!deadline && now >= Date.parse(deadline) + S.GRACE_MS;
 }
 
-/** Asks the next question. After the last one, only the quizmaster can complete the round, because that locks the answers. */
+/** Asks the next question. After the last one the round stays open, because completing it locks the answers: the quizmaster does that, or starts the final countdown. */
 export function timeUp(snap, now) {
   const { quiz } = snap.game;
+  if (quiz.closing) return completePatch(snap, now);
   return quiz.shown < snap.sheet.length ? showPatch(snap, quiz.shown + 1, now)
     : { game: { deadline: null, quiz: { ...quiz, timeUp: true } } };
+}
+
+/** Starts the final countdown, once every question has been asked, or stops it if `secs` is 0. The answers lock when it ends. */
+export function finalPatch(snap, secs, now) {
+  const { quiz, stage } = snap.game;
+  if (stage !== 'quiz' || quiz.shown < snap.sheet.length || !(secs === 0 ? quiz.closing : secs >= 5 && secs <= 180)) return null;
+  return { game: { stage_at: iso(now), ...S.timed(secs, now), quiz: { ...quiz, fresh: false, timeUp: true, closing: secs > 0 } } };
 }
 
 /** Swaps a question that hasn't been shown for another. The old one isn't offered again in this game. */
@@ -214,7 +223,7 @@ const unshown = (snap) => snap.sheet.slice(snap.game.quiz.shown).map((r) => r.id
 export function completePatch(snap, now) {
   const { quiz, stage } = snap.game;
   if (stage !== 'quiz' || !quiz.shown) return null;
-  return { game: { ...S.toStage('check', now).game, quiz: { ...quiz, count: quiz.shown } }, drop: unshown(snap) };
+  return { game: { ...S.toStage('check', now).game, quiz: { ...quiz, count: quiz.shown, closing: false } }, drop: unshown(snap) };
 }
 
 function toAnswer(snap, at, now, quiz = snap.game.quiz) {
@@ -269,7 +278,7 @@ function dress(view, snap, now) {
 
   view.quiz = {
     round: quiz.round, rounds: view.settings.rounds, category: quiz.category, count: quiz.count, shown: quiz.shown, at: quiz.at,
-    last: quiz.round >= view.settings.rounds, timeUp: stage === 'quiz' && !!quiz.timeUp,
+    last: quiz.round >= view.settings.rounds, timeUp: stage === 'quiz' && !!quiz.timeUp, closing: stage === 'quiz' && !!quiz.closing,
   };
   const row = snap.sheet[quiz.at - 1];
   if (!row || (stage !== 'quiz' && stage !== 'answers')) view.question = null;

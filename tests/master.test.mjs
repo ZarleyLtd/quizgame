@@ -118,3 +118,17 @@ test('the timer asks the next question, and pauses', () => {
   assert.deepEqual([last.game.deadline, last.game.quiz.timeUp, last.game.stage], [null, true, undefined], 'the round stays open');
   assert.equal(M.showPatch(snap('quiz', sheet, { shown: 0, at: 0 }, { quizSecs: 0 }), 1, now).game.deadline, null, 'no timer');
 });
+
+test('the final countdown locks the round', () => {
+  const sheet = [row(1, 'Teapot'), row(2, 'Mug')];
+  assert.equal(M.finalPatch(snap('quiz', sheet, { shown: 1 }), 30, now), null, 'not before the last question');
+  for (const secs of [NaN, 0, 3, 999]) assert.equal(M.finalPatch(snap('quiz', sheet), secs, now), null);
+  const s = snap('quiz', sheet);
+  Object.assign(s.game, M.finalPatch(s, 30, now).game);
+  assert.deepEqual([Date.parse(s.game.deadline), M.tvView(s, now).quiz.closing, M.isDue(s, now + 30000), M.isDue(s, now + 31600)], [now + 30000, true, false, true]);
+  assert.equal(M.showPatch(s, 1, now), null, 'the TV stays on the countdown');
+  const locked = M.timeUp(s, now + 31600).game;
+  assert.deepEqual([locked.stage, locked.deadline, locked.quiz.closing], ['check', null, false]);
+  const stopped = M.finalPatch(s, 0, now).game;
+  assert.deepEqual([stopped.stage, stopped.deadline, stopped.quiz.closing, stopped.quiz.timeUp], [undefined, null, false, true]);
+});

@@ -102,6 +102,9 @@ summary { padding: 0.75rem 0; color: var(--gold); cursor: pointer; }
 .clock p { margin: 0; }
 .clock.hurry { color: #ff9a9a; }
 .clock.master { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin: 0 -0.5rem; padding: 0.4rem 0.5rem; background: var(--bg); font-size: 1.05rem; text-align: left; }
+.clock.closing { position: sticky; top: 0; z-index: 2; margin: 0 -0.5rem; padding: 0.5rem; background: var(--bg); font-size: 1.6rem; text-align: center; }
+.clock.closing.master { font-size: 1.3rem; text-align: left; }
+.clock.closing > p { color: inherit; font-size: inherit; text-align: inherit; }
 .clock.master button { width: auto; margin: 0; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
