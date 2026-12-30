@@ -109,11 +109,16 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 #screen h2 { margin-bottom: 1.6rem; }
 .lead { margin: 0.6rem 0; font-size: 2.6rem; }
 .foot { margin: 0.4rem 0 0; font-size: 1.8rem; }
-.games { display: flex; margin-top: 0.8rem; }
-.games p { margin: 0 4rem 0 0; color: #cbbbe0; font-size: 1.7rem; line-height: 1.3; }
+.games { display: flex; justify-content: space-between; margin-top: 0.8rem; }
+.games p { margin: 0; color: #cbbbe0; font-size: 2rem; line-height: 1.3; }
 .stage-lobby .foot { margin-top: 1.8rem; }
-.games strong { display: block; color: #ffd23f; font-size: 2rem; }
+.games strong { display: block; color: #ffd23f; font-size: 2.4rem; }
 .stage-lobby .columns { flex: 1; }
+/* The host's name for the game */
+.game-name { margin: 0; overflow: hidden; color: #ffd23f; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.stage-lobby .game-name { max-width: 48rem; font-size: 2.8rem; line-height: 1.3; }
+.where { min-width: 0; line-height: 1.15; white-space: nowrap; }
+.stage-final .game-name { flex: none; margin: -1.6rem 0 0; font-size: 2.2rem; line-height: 1.2; }
 .dim { color: #cbbbe0; }
 .middle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; text-align: center; }
 
@@ -200,6 +205,8 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .split.asking .picture { width: 42rem; margin-bottom: 1rem; background-position: center; }
 .split.asking .question { font-size: 3.8rem; }
 
+/* Room for ten players below the winner */
+.stage-final > .board:not(.many):not(.teams) li { padding: 0.2rem 0; font-size: 2.4rem; }
 .stage-quiz .board.teams, .stage-scores .board.teams { width: 100%; }
 
 .untyped, .unseen { visibility: hidden; }
@@ -207,6 +214,7 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .typing .typed::after { content: ""; position: absolute; width: 0.5em; height: 0.95em; margin: 0.12em 0 0 0.08em; background: #ffd23f; }
 
 #full { position: fixed; right: 2rem; bottom: 2rem; margin: 0; }
+#full.at-lobby { top: 7.4rem; right: 3rem; bottom: auto; } /* below Turn sound on. In a game that would cover the question */
 #trouble { position: fixed; bottom: 0; left: 0; margin: 0; padding: 0.6rem 2rem; background: #ff8080; color: #24123a; font-size: 1.8rem; font-weight: 700; }
 #sound { position: fixed; top: 2.8rem; right: 3rem; margin: 0; }
 

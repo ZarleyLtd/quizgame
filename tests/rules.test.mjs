@@ -104,6 +104,14 @@ test('settings: bad values ignored, only timings change during a game', () => {
   assert.equal(t.foolPoints, 250); assert.equal(t.writeSecs, 90);
 });
 
+test('a game name is tidied, and can still be saved as the game starts', () => {
+  const s = R.mergeSettings({}, { title: '  Test   night ' }, true);
+  assert.equal(s.title, 'Test night');
+  assert.equal(R.mergeSettings(s, { title: 5 }).title, 'Test night');
+  assert.equal(R.mergeSettings(s, { title: ' ' }).title, '');
+  assert.equal([...R.mergeSettings(s, { title: '🎉'.repeat(40) }).title].length, 30);
+});
+
 test('teams: shuffle is even, leftovers go to the smallest', () => {
   const sizes = [0, 0, 0, 0];
   for (const { team } of R.shuffleTeams(people(10), 4)) sizes[team - 1]++;

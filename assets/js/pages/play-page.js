@@ -186,6 +186,7 @@
   function draw() {
     if (!view) return;
     var shown = revealed();
+    section('game-name', view.settings.title, function () { return view.settings.title || null; });
     var score = view.me.score - (shown || !view.me.gain ? 0 : view.me.gain.truth + view.me.gain.fool);
     section('top', [view.me.name, view.me.team, view.me.out, score, view.stage === 'lobby'], function () {
       return [el('span', view.me.team ? 'chip team-' + view.me.team : 'chip', view.me.name),
@@ -240,6 +241,7 @@
       return view.family && view.family.setters.length && !view.me.out ? setterChoice('Did you send in questions?') : null;
     });
     if (view.me.isHost) {
+      section('naming', s.title, nameForm);
       section('family', [view.family, s.source, s.mode], familyForm);
       section('settings', [s, view.categories, view.family && view.family.name], settingsForm);
       section('even', [view.evenCounts, s.questions], function () {
@@ -252,6 +254,24 @@
       var leader = hostPlayer();
       section('wait', leader && leader.name, function () { return leader ? el('p', 'hint', 'Waiting for ' + leader.name + ' to start.') : null; });
     }
+  }
+
+  /** The host's name for this game. Saved on leaving the box, or with the keyboard's Enter key. */
+  function nameForm() {
+    var input = el('input');
+    input.id = 'title';
+    input.maxLength = 30;
+    input.autocomplete = 'off';
+    input.value = view.settings.title || '';
+    input.onchange = function () { change(input, 'title', input.value); };
+    var label = el('label', '', 'Name this game (optional)');
+    label.htmlFor = 'title';
+    var form = el('form', '', label, input, el('p', 'hint', 'Shown on the TV and on everyone\'s phones.'));
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      input.blur();
+    };
+    return form;
   }
 
   /* ---------- Family questions ---------- */
@@ -458,6 +478,7 @@
       categories(),
       button('Reset to defaults', 'quiet', function (b) {
         var defaults = JSON.parse(JSON.stringify(DEFAULTS));
+        defaults.title = view.settings.title;
         if (view.family) defaults.source = 'family';
         act(b, 'settings', { settings: defaults }).then(function (next) { if (next) Dom.store('settings', null); });
       }));
@@ -492,7 +513,7 @@
 
   // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
   var DEFAULTS = {
-    mode: 'bluff', teams: 0, questions: 8, rounds: 4, perRound: 5, roundCategories: [], truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
+    title: '', mode: 'bluff', teams: 0, questions: 8, rounds: 4, perRound: 5, roundCategories: [], truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
     source: 'library', reports: true, sound: true, music: true, phrases: false, teleprinter: true, read: 'off'
   };
@@ -502,6 +523,7 @@
     var last = Dom.store('settings');
     if (!last || !first.me.isHost || first.stage !== 'lobby' || first.gameNo !== 1 || Dom.store('restored') === code) return;
     Dom.store('restored', code);
+    delete last.title; // each game has its own
     delete last.source; // decided by whether this room has a family code
     var known = first.categories.map(function (c) { return c.name; });
     last.categories = (last.categories || []).filter(function (c) { return known.indexOf(c) >= 0; });

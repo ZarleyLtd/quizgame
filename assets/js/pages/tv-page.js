@@ -68,13 +68,18 @@
 
   function isLast() { return view.roundNo >= view.settings.questions; }
 
+  /** What the host has called this game, or nothing. */
+  function gameName() { return view.settings.title ? el('p', 'game-name', view.settings.title) : null; }
+
   function header(withClock) {
     clockNode = withClock ? el('span', 'clock') : null;
     var doubled = !isMaster() && isLast() && view.settings.doubleFinal;
     return el('div', 'bar',
-      isMaster() ? el('span', '', 'Round ' + view.quiz.round + ' of ' + view.quiz.rounds + ': ' + view.quiz.category +
-        (view.quiz.at && view.question ? '  ·  Question ' + view.quiz.at + ' of ' + view.quiz.count : '')) : el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
-        (view.question && view.question.setBy ? ', set by ' + view.question.setBy : '')),
+      el('div', 'where', gameName(),
+        isMaster() ? el('span', '', 'Round ' + view.quiz.round + ' of ' + view.quiz.rounds + ': ' + view.quiz.category +
+        (view.quiz.at && view.question ? '  ·  Question ' + view.quiz.at + ' of ' + view.quiz.count : '')) :
+          el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
+        (view.question && view.question.setBy ? ', set by ' + view.question.setBy : ''))),
       doubled ? el('span', 'double', 'Double points') : null,
       host() ? null : el('span', 'double', 'Needs a host'),
       el('span', 'room', 'Room ' + view.code),
@@ -164,6 +169,7 @@
           el('p', 'code', view.code)),
         el('div', 'people',
           el('div', 'brand-space'), // the heading sits here, outside the parts that are redrawn
+          gameName(),
           el('p', 'lead', view.players.length ? Dom.plural(view.players.length, 'player') + ' in' : 'Waiting for the first player'),
           people)),
       view.players.length > 25 ? null : games(), // a crowd's names need the room
@@ -384,14 +390,14 @@
   }
 
   function final(at) {
-    if (at.step === 'tally') return [el('h1', 'winner', 'Final scores'), board()];
+    if (at.step === 'tally') return [gameName(), el('h1', 'winner', 'Final scores'), board()];
     var top = view.settings.teams ? view.teams : view.players;
     var winners = top.filter(function (x) { return x.rank === 1; }).map(function (x) {
       return view.settings.teams ? TEAMS[x.team] : x.name;
     });
     var none = !top.length || !top[0].score;
     var text = none ? 'Game over' : winners.join(' and ') + (winners.length > 1 ? ' draw!' : view.settings.teams ? ' team wins!' : ' wins!');
-    return [el('h1', 'winner', text), board(), el('p', 'foot dim', 'The host can start another game from their phone')];
+    return [gameName(), el('h1', 'winner', text), board(), el('p', 'foot dim', 'The host can start another game from their phone')];
   }
 
   var STAGES = { lobby: lobby, write: write, vote: vote, reveal: reveal, scores: scores, final: final, quiz: quiz, check: check, answers: answers };
@@ -479,6 +485,7 @@
       Dom.clear(root);
       root.className = 'screen stage-' + view.stage + (more ? ' more' : isNew ? ' enter' : naming ? ' named' : '');
       brand.className = 'brand at-' + view.stage;
+      full.className = 'at-' + view.stage;
       STAGES[view.stage](at).forEach(function (node) { if (node) root.appendChild(node); });
       if (isNew) onScene(at, !last);
       else if (naming) sound('author');

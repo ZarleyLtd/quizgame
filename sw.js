@@ -1,6 +1,6 @@
 // Registered by account.js, only for connected hosts and admins.
 var CACHE_PREFIX = 'quizgame-shell-';
-var CACHE = CACHE_PREFIX + 'v6';
+var CACHE = CACHE_PREFIX + 'v7';
 var SHELL = [
   './',
   './index.html',

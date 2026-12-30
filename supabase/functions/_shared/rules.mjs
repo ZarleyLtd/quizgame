@@ -11,6 +11,7 @@
 export const VOICES = { phrases: false, reading: false, music: true };
 
 export const DEFAULT_SETTINGS = {
+  title: '', // the host's name for this game, shown on the TV and phones
   mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples. Or 'master': see master.mjs
   teams: 0, // 0 = individual play, otherwise 2 to 6
   questions: 8,
@@ -38,10 +39,11 @@ export const DEFAULT_SETTINGS = {
 
 const CHOICES = { mode: ['bluff', 'quick', 'master'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
 /** Settings that don't affect scoring, so the host can change them during a game. Rounds already asked keep their category. */
-const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
+const ANYTIME_KEYS = ['title', 'writeSecs', 'voteSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
+const MAX_TITLE_LENGTH = 30;
 const MIN_OPTIONS = 5;
 const MAX_OPTIONS = 9; // what fits on the TV
 const SETTER_SAMPLES = 2;
@@ -78,6 +80,8 @@ export function mergeSettings(current, change, inGame = false) {
       if (CHOICES[key].includes(value)) next[key] = value;
     } else if (typeof DEFAULT_SETTINGS[key] === 'boolean') {
       next[key] = value === true;
+    } else if (key === 'title') {
+      if (typeof value === 'string') next[key] = [...value.replace(/\s+/g, ' ').trim()].slice(0, MAX_TITLE_LENGTH).join('').trim();
     } else if (key === 'categories' && Array.isArray(value)) {
       next[key] = value.filter((c) => typeof c === 'string').slice(0, 50);
     } else if (key === 'roundCategories' && Array.isArray(value)) {

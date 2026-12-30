@@ -94,6 +94,8 @@ details { margin: 1rem 0; }
 summary { padding: 0.75rem 0; color: var(--gold); cursor: pointer; }
 .menu { margin-top: 2rem; border-top: 1px solid var(--line); }
 
+.game-name { color: var(--gold); font-size: 1.2rem; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.game-name:not(:empty) { margin-bottom: 0.75rem; }
 .top { display: flex; align-items: center; justify-content: space-between; }
 .top .score { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .clock { min-height: 1.5rem; color: var(--gold); font-size: 1.3rem; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
