@@ -246,6 +246,8 @@ Accounts follow the shared Connect pattern (`cursor-sites-shared/account/USER_AC
 - **Staying host:** hosting lasts only while that phone is connected. Signing out, switching the account off or resetting its password ends it, and the room then needs another host. The game and scores are kept.
 - **Joining again under the host's name** doesn't make someone the host unless they are connected too.
 - **The TV needs no account.** Opening a room does nothing until a host joins, and typing a password with a remote is hard.
+- **Games:** admins can see current, completed and partial games, with who played and their scores. A partial game was ended early, or had no activity for two hours. Lobbies show as current until they go quiet.
+- **Counts:** the accounts page shows how many games each account has hosted, started and completed. "Started" is every game they were in once a question was shown, including as host or quizmaster. "Completed" means that the game was played to its end and they were still there.
 - An admin can't switch off or demote their own account, so there is always at least one.
 
 ## 6. The TV screen
@@ -288,7 +290,7 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 | `play.html?room=` | Player's phone, including the host controls |
 | `submit.html?family=` | Send in family questions |
 | `load.html` | Load questions from a spreadsheet. Needs a host or admin account |
-| `admin.html` | Manage the library, families, flagged questions and accounts. Needs an admin account |
+| `admin.html` | Manage the library, families, flagged questions and accounts, and see the games played. Needs an admin account |
 
 Hosts and admins can install the app on their home screen. `sw.js` is registered only for connected accounts, and leaves the TV pages alone.
 
@@ -316,8 +318,10 @@ Hosts and admins can install the app on their home screen. `sw.js` is registered
 | `account_codes` | One-time invites and reset codes (hashed) |
 | `question_accounts`, `question_families` | Which questions each account and each family has had, and when |
 | `contacts` | Which accounts have played in the same game |
+| `past_games` | Each game that reached its final screen, with its players and scores. Deleted after 30 days |
+| `game_accounts` | Which accounts were in each game, whether they hosted it, and whether they completed it. No names or scores |
 
-**Old games:** a room that never starts a game is deleted after a day without use, and any other after 30 days, with its players' names, answers and scores. This happens when someone opens a new room. The last two rows above outlive the games. Triggers on `games` and `players` fill them in.
+**Old games:** a room that never starts a game is deleted after a day without use, and any other after 30 days, with its players' names, answers and scores. This happens when someone opens a new room. `question_accounts`, `question_families`, `contacts` and `game_accounts` outlive the games. Triggers on `games` and `players` fill them in.
 
 ### Keeping screens in step
 

@@ -224,7 +224,7 @@ export function playAgain(snap, now) {
 
 /* ---------- What each screen may see ---------- */
 
-function ranked(list) {
+export function ranked(list) {
   const sorted = [...list].sort((a, b) => b.score - a.score);
   return sorted.map((x) => ({ ...x, rank: 1 + sorted.filter((y) => y.score > x.score).length }));
 }

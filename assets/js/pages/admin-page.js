@@ -4,6 +4,7 @@
 
   var el = Dom.el;
   var button = Dom.button;
+  var number = Dom.number;
   var root = document.getElementById('app');
   var questions = [];
   var filter = 'all';
@@ -238,6 +239,7 @@
       }, problem(make));
     };
     page('Accounts', [el('p', 'hint', 'Hosts can run games. Admins can do everything, including this page. Players need no account.'),
+      el('p', 'hint', 'Started counts every game they were in, including as host or quizmaster. Completed counts those they stayed in to the end.'),
       el('ul', 'questions', r.accounts.map(account)),
       r.invites.length ? el('h2', '', 'Invites not used yet') : null,
       r.invites.map(function (i) {
@@ -259,6 +261,7 @@
     }
     return el('li', a.active ? '' : 'off', el('h2', '', a.nickname),
       el('p', 'hint', [a.role === 'admin' ? 'Admin' : 'Host', a.me ? 'you' : a.note, 'last used ' + Invites.when(a.lastSeen), a.active ? '' : 'switched off'].filter(Boolean).join(' · ')),
+      el('p', 'hint', 'Games: ' + a.games.hosted + ' hosted · ' + a.games.started + ' started · ' + a.games.completed + ' completed'),
       a.me ? null : el('div', 'tools',
         a.active ? button('Reset password', 'quiet', sure('Make a reset code for ' + a.nickname + '? You send them a link for choosing a new password. It works for 24 hours.', 'Make a code', 'account_reset', { id: a.id })) : null,
         a.active ? button('Make ' + (other === 'admin' ? 'an admin' : 'a host only'), 'quiet',
@@ -267,6 +270,65 @@
         button(a.active ? 'Switch off' : 'Switch on', 'quiet', a.active
           ? sure('Switch off ' + a.nickname + '? They will be signed out and can\'t run games.', 'Switch off', 'account_active', { id: a.id, active: false })
           : function (b) { api('account_active', { id: a.id, active: true }).then(drawAccounts, problem(b)); })));
+  }
+
+  /* ---------- Games ---------- */
+
+  var MODES = { bluff: 'Bluff', quick: 'Quick quiz', master: 'QuizMaster' };
+  var GROUPS = [
+    ['current', 'Current', 'Being played, or waiting to start', 'No games at the moment.'],
+    ['completed', 'Completed', 'Played to the end', 'No games have been played to the end in the last 30 days.'],
+    ['partial', 'Partial', 'Ended early or abandoned', 'No unfinished games in the last 30 days.']
+  ];
+  var folds = { current: true };
+
+  function showGames(anchor) { api('games').then(drawGames, problem(anchor && anchor.nodeType ? anchor : null)); }
+
+  function drawGames(r) {
+    page('Games', [el('p', 'hint', 'Games are kept for 30 days. One with no activity for two hours counts as abandoned.'),
+      el('div', 'tools', button('Refresh', 'quiet', showGames)),
+      GROUPS.map(function (g) {
+        var list = r.games.filter(function (x) { return x.status === g[0]; });
+        var box = el('details', 'fold', el('summary', '', g[1] + ' (' + list.length + ') ', el('small', '', g[2])),
+          list.length ? el('ul', 'questions', list.map(game)) : el('p', 'hint', g[3]));
+        box.open = !!folds[g[0]];
+        box.ontoggle = function () { folds[g[0]] = box.open; };
+        return box;
+      })]);
+  }
+
+  /** A player's name, with their account's nickname if that is different. */
+  function person(p) {
+    return p.name + (p.account && p.account.toLowerCase() !== p.name.toLowerCase() ? ' (' + p.account + ')' : '');
+  }
+
+  function progress(g) {
+    var unit = g.mode === 'master' ? 'round' : 'question';
+    if (g.lobby) return 'Waiting to start';
+    if (g.status === 'completed') return Dom.plural(g.of, unit);
+    return (g.status === 'current' ? 'On ' : 'Stopped at ') + unit + ' ' + g.at + ' of ' + g.of;
+  }
+
+  function winner(g) {
+    var list = g.teams.length ? g.teams : g.players;
+    if (g.status !== 'completed' || !list[0].score) return null;
+    var names = list.filter(function (x) { return x.rank === 1; }).map(function (x) { return g.teams.length ? TEAMS[x.team] + ' team' : x.name; });
+    return el('p', '', (names.length > 1 ? 'Draw: ' : 'Winner: ') + names.join(' and '));
+  }
+
+  function game(g) {
+    function line(x, label) {
+      return el('li', '', el('span', '', (g.lobby || x.rank === null ? '' : x.rank + '. ') + label), g.lobby || x.score === null ? null : el('strong', '', number(x.score)));
+    }
+    return el('li', '', el('h2', '', g.title || 'Room ' + g.code),
+      el('p', 'hint', [MODES[g.mode], progress(g), g.title ? 'room ' + g.code : '', Invites.when(g.startedAt || g.lastAt)].filter(Boolean).join(' · ')),
+      g.host ? el('p', 'hint', (g.mode === 'master' ? 'Quizmaster: ' : 'Host: ') + person(g.host)) : null,
+      winner(g),
+      el('details', '', el('summary', '', Dom.plural(g.players.length, 'player') + (g.lobby ? '' : ' and scores')),
+        g.teams.length && !g.lobby ? el('ul', 'tally', g.teams.map(function (t) { return line(t, TEAMS[t.team] + ' team'); })) : null,
+        el('ul', 'tally', g.players.map(function (p) {
+          return line(p, person(p) + (p.team ? ', ' + TEAMS[p.team] : '') + (p.left ? ', left early' : ''));
+        }))));
   }
 
   /* ---------- Backups ---------- */
@@ -321,7 +383,7 @@
     window.scrollTo(0, 0);
   }
 
-  var SECTIONS = { accounts: showAccounts, questions: load, families: showFamilies, backup: showBackup, restore: showRestore };
+  var SECTIONS = { accounts: showAccounts, games: showGames, questions: load, families: showFamilies, backup: showBackup, restore: showRestore };
 
   function start() {
     var section = SECTIONS[location.hash.slice(1)];

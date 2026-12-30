@@ -223,17 +223,14 @@ export function endPatch(snap, now) {
 /* ---------- What each screen may see ---------- */
 
 /** A round's score stays hidden until its answers have all been shown. */
-function total(snap, id) {
+export function total(snap, id) {
   const { quiz, stage } = snap.game;
   if (!quiz) return 0;
   return Object.entries(quiz.scores).reduce((sum, [round, scores]) =>
     sum + (Number(round) < quiz.round || stage === 'scores' || stage === 'final' ? scores[id] || 0 : 0), 0);
 }
 
-function ranked(list) {
-  const sorted = [...list].sort((a, b) => b.score - a.score);
-  return sorted.map((x) => ({ ...x, rank: 1 + sorted.filter((y) => y.score > x.score).length }));
-}
+const { ranked } = S;
 
 /** Changes a view from stages.mjs to suit this mode. */
 function dress(view, snap, now) {

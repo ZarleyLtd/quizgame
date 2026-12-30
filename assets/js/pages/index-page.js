@@ -44,6 +44,9 @@
         entry('Download a backup', 'Save a copy of every question on this device.', 'admin.html#backup'),
         entry('Restore a backup', 'Add back questions from a backup file.', 'admin.html#restore')
       ]),
+      fold('Games', 'Who played, and the scores', [
+        entry('Games', 'See current, completed and partial games.', 'admin.html#games')
+      ]),
       fold('People', 'Invite hosts, and your own account', [
         entry('Accounts', 'Invite hosts and admins, and reset passwords.', 'admin.html#accounts'),
         mine

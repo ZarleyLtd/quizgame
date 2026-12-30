@@ -11,6 +11,7 @@ import {
   closeVoting, closeWriting, hostOf, isDue, leaving, openQuestion, pausePatch, playAgain, playerView, present,
   replayPatch, resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
+import { gamesList } from "../_shared/games.mjs";
 import * as Master from "../_shared/master.mjs";
 import { QUICK_SAMPLES, readQuestions } from "../_shared/spreadsheet.mjs";
 import { checkQuestion, fileKind, PICTURE } from "../_shared/submissions.mjs";
@@ -451,6 +452,7 @@ async function account(body: Any, ip: string) {
 }
 
 async function admin(body: Any) {
+  if (body.op === "games") return { games: gamesList(accountResult(await db("admin_games", body)), Date.now()) };
   if (["invite_add", "account_role"].includes(body.op) && !["host", "admin"].includes(body.role)) {
     throw new UserError("Choose Host or Admin");
   }
