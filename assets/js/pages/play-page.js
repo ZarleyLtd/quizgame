@@ -190,7 +190,7 @@
     var score = view.me.score - (shown || !view.me.gain ? 0 : view.me.gain.truth + view.me.gain.fool);
     section('top', [view.me.name, view.me.team, view.me.out, score, view.stage === 'lobby'], function () {
       return [el('span', view.me.team ? 'chip team-' + view.me.team : 'chip', view.me.name),
-        el('span', 'score', view.stage === 'lobby' ? 'Room ' + code : view.me.out ? 'Quizmaster' : number(score))];
+        el('span', 'score', view.stage === 'lobby' ? 'Room ' + code : view.me.out ? 'Quizmaster' : isMaster() ? 'Total ' + number(score) : number(score))];
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     if (view.stage === 'quiz') section('clock', [view.me.isHost, view.paused, !!view.deadline, view.quiz.closing], quizClock);
@@ -682,12 +682,18 @@
     return n + (ends[(n % 100 - 20) % 10] || ends[n % 100] || ends[0]);
   }
 
+  /** "1st of 6", or "tied 1st of 6" if somebody else has the same place. */
+  function standing(mine, all) {
+    var level = all.filter(function (x) { return x.rank === mine.rank; }).length > 1;
+    return (level ? 'tied ' : '') + nth(mine.rank) + ' of ' + all.length;
+  }
+
   function place() {
     if (isMaster()) return quizPlace();
     var me = view.players.filter(function (p) { return p.id === view.me.id; })[0];
     var team = view.teams.filter(function (t) { return t.team === view.me.team; })[0];
-    return [team ? el('p', 'place', TEAMS[team.team] + ' team: ' + nth(team.rank)) : null,
-      el('p', team ? '' : 'place', 'You are ' + nth(me.rank) + ' of ' + view.players.length),
+    return [team ? el('p', 'place', TEAMS[team.team] + ' team: ' + standing(team, view.teams)) : null,
+      el('p', team ? '' : 'place', 'You are ' + standing(me, view.players)),
       el('p', 'gain', number(me.score))];
   }
 
@@ -728,7 +734,7 @@
         return el('p', 'hint', view.stage === 'check' ? 'The round is complete. The quizmaster is checking the answers.' : view.stage === 'answers' ? 'Watch the TV for the answers.' : '');
       });
     }
-    if (view.stage === 'scores') section('place', [view.players, view.teams], quizPlace);
+    if (view.stage === 'scores') section('place', [view.players, view.teams, view.me.rounds], quizPlace);
     if (!sheet) {
       sheet = AnswerSheet.create(saveAnswer, sync.now);
       section('answer-sheet', 0, function () { return [el('h2', '', 'Round ' + view.quiz.round + ' of ' + view.quiz.rounds + ': ' + view.quiz.category), sheet.node]; });
@@ -741,8 +747,10 @@
       : view.players.filter(function (p) { return p.id === view.me.id; })[0];
     if (!mine) return null;
     var all = view.settings.teams ? view.teams : view.players;
-    return [el('p', 'place', (view.settings.teams ? TEAMS[mine.team] + ' team: ' : 'You are ') + nth(mine.rank) + ' of ' + all.length),
-      el('p', 'gain', number(mine.score))];
+    return [el('p', 'place', (view.settings.teams ? TEAMS[mine.team] + ' team: ' : 'You are ') + standing(mine, all)),
+      el('ol', 'tally', view.me.rounds.map(function (r) {
+        return el('li', '', el('span', '', 'Round ' + r.round), el('strong', '', view.stage === 'scores' && r.round === view.quiz.round ? r.score + ' of ' + view.quiz.count : r.score));
+      }), el('li', 'total', el('span', '', view.stage === 'final' ? 'Final total' : 'Game total'), el('strong', '', number(mine.score))))];
   }
 
   function scores() {
@@ -755,7 +763,7 @@
       section('place', 'tally', function () { return [el('h2', '', 'Watch the TV'), el('p', 'hint', 'Adding up the final scores…')]; });
       return;
     }
-    section('place', [view.players, view.teams], function () { return [el('h2', '', 'Game over'), place()]; });
+    section('place', [view.players, view.teams, view.me.rounds], function () { return [el('h2', '', 'Game over'), place()]; });
     if (view.me.isHost) section('again', 0, function () { return another('big'); });
   }
 

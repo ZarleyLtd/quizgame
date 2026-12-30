@@ -132,3 +132,12 @@ test('the final countdown locks the round', () => {
   const stopped = M.finalPatch(s, 0, now).game;
   assert.deepEqual([stopped.stage, stopped.deadline, stopped.quiz.closing, stopped.quiz.timeUp], [undefined, null, false, true]);
 });
+
+test('players see their score for each round once it is out', () => {
+  const quiz = { round: 2, checked: [1, 2], scores: { 1: { a: 3 }, 2: { a: 1, b: 2 } } };
+  const rounds = (stage, who) => M.playerView(snap(stage, [row(1, 'Teapot')], quiz), people[who], now).me.rounds;
+  assert.deepEqual(rounds('scores', 1), [{ round: 1, score: 3 }, { round: 2, score: 1 }]);
+  assert.deepEqual(rounds('final', 2), [{ round: 1, score: 0 }, { round: 2, score: 2 }]);
+  assert.equal(rounds('answers', 1), undefined, 'not before all the answers have been shown');
+  assert.equal(rounds('scores', 0), undefined, 'the quizmaster has none');
+});

@@ -254,10 +254,15 @@ export function endPatch(snap, now) {
 
 /** A round's score stays hidden until its answers have all been shown. */
 export function total(snap, id) {
+  if (!snap.game.quiz) return 0;
+  return roundScores(snap, id).reduce((sum, r) => sum + r.score, 0);
+}
+
+/** What a player or team scored in each round that everyone has seen the answers to: [{ round, score }]. */
+function roundScores(snap, id) {
   const { quiz, stage } = snap.game;
-  if (!quiz) return 0;
-  return Object.entries(quiz.scores).reduce((sum, [round, scores]) =>
-    sum + (Number(round) < quiz.round || stage === 'scores' || stage === 'final' ? scores[id] || 0 : 0), 0);
+  return Object.entries(quiz.scores).map(([round, scores]) => ({ round: Number(round), score: scores[id] || 0 }))
+    .filter((r) => r.round < quiz.round || stage === 'scores' || stage === 'final').sort((a, b) => a.round - b.round);
 }
 
 const { ranked } = S;
@@ -343,6 +348,7 @@ export function playerView(snap, player, now) {
   view.me.team = out ? null : view.me.team;
   view.me.score = out ? 0 : total(snap, entrantOf(snap, player));
   view.me.out = out;
+  if (quiz && !out && (stage === 'scores' || stage === 'final')) view.me.rounds = roundScores(snap, entrantOf(snap, player));
   if (!quiz || stage === 'lobby' || stage === 'final') return view;
   if (isMasters) {
     if (stage === 'scores') view.categories = snap.categories || []; // to choose the next round's

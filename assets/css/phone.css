@@ -210,6 +210,8 @@ p.place { font-size: 1.5rem; font-weight: 700; }
 .mark .badge { background: var(--bg); color: #fff; }
 .tally { margin: 0.5rem 0; padding: 0; list-style: none; }
 .tally li { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+.place .tally { max-width: 18rem; margin: 0.75rem auto 1.25rem; }
+.tally .total { border-bottom: 0; color: var(--gold); font-size: 1.3rem; font-weight: 700; }
 
 /* The main page's sections */
 .fold { margin: 0; border-bottom: 1px solid var(--line); }

@@ -91,7 +91,7 @@ Each round goes through these stages, moved on by the quizmaster:
 | Questions | The round's name, then each question, typed out, and who has answered it | The round's questions so far. They swipe between them and can change any answer | The next question with its answer, to show or swap, and everyone's answers to mark |
 | Checking | "Round 1 is complete" | Their answers, locked | Any answers left to check, and the round's scores |
 | Answers | Each question, then its answer and who got it right | Each answer as the TV shows it | Next answer |
-| Scores | The scoreboard | The whole round, marked | Start the next round. Earlier marks can still be changed, which changes the scores |
+| Scores | The scoreboard | Their place, saying if it is tied, their score for each round and the total. Then the whole round, marked | Start the next round. Earlier marks can still be changed, which changes the scores |
 
 - **Marking:** the app marks each answer and shows it green or red. It allows for spelling mistakes, extra words around the real answer, and a key word on its own such as a surname. A tap changes the mark, and never moves the answer in the list. The same answer always gets the same mark, whoever gives it, so the quizmaster marks it once.
 - **What needs checking:** an answer that nobody has marked yet is labelled. That includes a changed answer to a question already checked. Changing to the real answer, or to one already marked, needs nothing from the quizmaster.

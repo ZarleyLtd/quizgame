@@ -68,7 +68,11 @@
         about(q),
         q.answers.map(function (a) { return answer(q, a, round); }),
         q.missing.length ? el('p', 'hint', 'No answer: ' + q.missing.join(', ')) : null,
-        q.look && round === quiz().round ? button('These marks are right', 'quiet', function (b) { act(b, 'quizSeen', seen([q])); }) : null,
+        q.look && round === quiz().round ? button('These marks are right', 'quiet', function (b) {
+          var before = opened[q.id];
+          opened[q.id] = false; // finished with, so it folds up
+          act(b, 'quizSeen', seen([q])).then(function (next) { if (!next) opened[q.id] = before; });
+        }) : null,
         current && q.no !== quiz().at && !quiz().closing ? button('Show it on the TV again', 'link', function (b) { act(b, 'quizShow', { to: q.no }); }) : null);
       box.dataset.id = q.id;
       box.open = opened[q.id] === undefined ? open : opened[q.id];
