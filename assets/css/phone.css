@@ -158,3 +158,55 @@ p.place { font-size: 1.5rem; font-weight: 700; }
 .picture-box audio, .secret audio { display: block; width: 100%; margin: 0.75rem 0; }
 .picture-box input[type=range] { width: 100%; padding: 0; }
 .picture, .picture-box img { display: block; max-width: 100%; max-height: 40vh; margin: 0.75rem auto; border-radius: 0.75rem; }
+
+/* QuizMaster mode: a player's answer sheet */
+.pills { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem 0; }
+.pill { width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: none; color: var(--text); font-size: 1.1rem; }
+.pill.done { background: var(--line); }
+.pill.later { opacity: 0.45; }
+.pill.asking { animation: breathe 1.2s infinite; border-color: var(--gold); }
+.pill.right { background: #7ee2a8; color: var(--bg); }
+.pill.wrong { background: #ff9a9a; color: var(--bg); }
+.pill.here { outline: 3px solid var(--gold); outline-offset: 2px; }
+.pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.pages::-webkit-scrollbar { display: none; }
+.page { flex: 0 0 100%; min-width: 0; padding: 0.25rem; scroll-snap-align: start; scroll-snap-stop: always; }
+.page h2 { margin-top: 0.5rem; overflow-wrap: anywhere; }
+.page .watch { margin: 2.5rem 0; font-size: 1.6rem; text-align: center; }
+.page .picture { max-height: 26vh; }
+.team-pick:disabled { opacity: 1; }
+.saved { min-height: 1.5rem; margin: 0; }
+.turn { display: flex; gap: 0.75rem; }
+.verdict { padding: 0.8rem; border-left: 0.4rem solid var(--line); background: var(--panel); font-size: 1.2rem; overflow-wrap: anywhere; }
+.verdict.right { border-color: #7ee2a8; }
+.verdict.wrong { border-color: #ff9a9a; }
+
+/* The quizmaster's panel */
+.gold { color: var(--gold); }
+.picture.small { max-height: 20vh; }
+.question-box { margin: 0; border-top: 1px solid var(--line); }
+.question-box summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--text); }
+.question-box .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.question-box[open] .closed { display: none; }
+.question-box summary small { color: var(--soft); white-space: nowrap; }
+.question-box summary::before { content: "▸"; color: var(--gold); }
+.question-box[open] summary::before { content: "▾"; }
+.question-box summary::-webkit-details-marker { display: none; }
+.badge { flex: none; padding: 0.1rem 0.6rem; border-radius: 1rem; background: var(--gold); color: var(--bg); font-size: 0.9rem; font-weight: 700; }
+.mark { display: flex; align-items: center; gap: 0.75rem; margin: 0.4rem 0; padding: 0.6rem 0.8rem; font-weight: 400; text-align: left; }
+.mark.right { background: #7ee2a8; }
+.mark.wrong { background: #ff9a9a; }
+.mark.look { border-color: #fff; }
+.mark .tick { flex: none; font-size: 1.4rem; font-weight: 700; }
+.mark .what { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.mark small { display: block; font-size: 0.95rem; font-weight: 400; }
+.mark .badge { background: var(--bg); color: #fff; }
+.tally { margin: 0.5rem 0; padding: 0; list-style: none; }
+.tally li { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+
+/* The main page's sections */
+.fold { margin: 0; border-bottom: 1px solid var(--line); }
+.fold > summary { padding: 1rem 0; color: var(--text); font-size: 1.25rem; font-weight: 700; }
+.fold > summary::marker { color: var(--gold); }
+.fold > summary small { display: block; margin-left: 1.15rem; color: var(--soft); font-size: 1rem; font-weight: 400; }
+.fold[open] { padding-bottom: 1rem; }

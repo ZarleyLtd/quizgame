@@ -57,19 +57,44 @@ The rest of this document describes the default settings.
 
 ## 2. Game modes
 
-The host chooses Bluff or Quick quiz. Entering a family code adds a choice of questions, "Ours first" or "Library only", which works with both. Family bluff is therefore Bluff with "Ours first".
+The host chooses Bluff, Quick quiz or QuizMaster. The sections above describe Bluff. Entering a family code adds a choice of questions, "Ours first" or "Library only", which works with Bluff and Quick quiz. Family bluff is therefore Bluff with "Ours first".
 
 | Mode | Questions from | Write stage? |
 |---|---|---|
 | **Bluff** | The library | Yes |
 | **Family bluff** | The family's own questions, topped up from the library | Yes |
 | **Quick quiz** | Either | No. The wrong answers are the samples stored with the question |
+| **QuizMaster** | A category for each round, or the family's own | Everyone types what they think is the real answer |
 
 ### Quick quiz
 
 - Each question goes straight to choosing an answer, with the usual time to vote. The true answer is mixed with up to 4 of the question's samples.
 - The TV then shows all the answers at once, with the true one highlighted and the names of who chose each.
 - Only the points for the truth apply (plus the setter's points on a family question), including the double final question and the scaling for short-handed teams. The settings about writing and fooling are hidden.
+
+### QuizMaster
+
+A pub quiz. The host is the **quizmaster**, who asks the questions and marks the answers but doesn't play.
+
+- **Settings:** 1 to 10 rounds of 1 to 15 questions, and a category for each round (or Mixed, or the family's own questions). Usually 4 rounds of 5. The category of a later round can be changed between rounds.
+- **Teams** share one answer sheet. Anyone in the team can fill it in, and everyone in it sees the changes and who made them. Without teams, each player has a sheet.
+- **Points:** one for each right answer. There are no time limits, doubled questions or scaling for short-handed teams.
+
+Each round goes through these stages, all moved on by the quizmaster:
+
+| Stage | TV | Players | Quizmaster |
+|---|---|---|---|
+| Questions | The round's name, then each question, typed out, and who has answered it | The round's questions so far. They swipe between them and can change any answer | The next question with its answer, to show or swap, and everyone's answers to mark |
+| Checking | "Round 1 is complete" | Their answers, locked | Any answers left to check, and the round's scores |
+| Answers | Each question, then its answer and who got it right | Each answer as the TV shows it | Next answer |
+| Scores | The scoreboard | The whole round, marked | Start the next round. Earlier marks can still be changed, which changes the scores |
+
+- **Marking:** the app marks each answer, allowing for spelling mistakes, and shows it green or red. A tap changes the mark. The same answer always gets the same mark, whoever gives it, so the quizmaster marks it once.
+- **What needs checking:** an answer that nobody has marked yet is labelled. That includes a changed answer to a question already checked. Changing to the real answer, or to one already marked, needs nothing from the quizmaster.
+- **An answer that arrives as the quizmaster taps** is never accepted unseen. Only answers that were on the phone at that moment count as checked.
+- **Completing a round** locks its answers for good, and leaves out any questions not yet shown.
+- **Secrets:** the quizmaster's phone shows the answers, so keep it out of sight. If their account is signed out, it stops showing them until they connect again.
+- A family member who is playing never gets a question they set. The quizmaster may have set them.
 
 ### Whose wrong answers are shown
 
@@ -242,7 +267,7 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 
 | Page | Purpose |
 |---|---|
-| `index.html` | Join with a room code, or open the TV screen. For hosts and admins, the main page: how the game works, how to start one, and everything else they can do. Admins see more |
+| `index.html` | Join with a room code, or open the TV screen. For hosts and admins, the main page, in sections that open: setting up the TV, each way to play, and everything else they can do. Admins see more |
 | `tv.html` | Shared display. Creates a room if the address has none |
 | `play.html?room=` | Player's phone, including the host controls |
 | `submit.html?family=` | Send in family questions |
@@ -270,6 +295,7 @@ Hosts and admins can install the app on their home screen. `sw.js` is registered
 | `rounds` | Each question used in a game, and which answers were shown in what order |
 | `answers` | Every wrong answer written in a round, who wrote it and whether it was shown |
 | `votes` | Who chose what |
+| `sheet_answers` | Answers in QuizMaster mode, one for each question from each player or team |
 | `accounts`, `account_sessions` | Host and admin accounts, with hashed passwords, and where they are connected |
 | `account_codes` | One-time invites and reset codes (hashed) |
 

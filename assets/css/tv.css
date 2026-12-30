@@ -196,6 +196,8 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .split.asking .picture { width: 42rem; margin-bottom: 1rem; background-position: center; }
 .split.asking .question { font-size: 3.8rem; }
 
+.stage-quiz .board.teams, .stage-scores .board.teams { width: 100%; }
+
 .untyped, .unseen { visibility: hidden; }
 .typing .typed { position: relative; }
 .typing .typed::after { content: ""; position: absolute; width: 0.5em; height: 0.95em; margin: 0.12em 0 0 0.08em; background: #ffd23f; }

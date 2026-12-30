@@ -1,6 +1,6 @@
 // Registered by account.js, only for connected hosts and admins.
 var CACHE_PREFIX = 'quizgame-shell-';
-var CACHE = CACHE_PREFIX + 'v4';
+var CACHE = CACHE_PREFIX + 'v5';
 var SHELL = [
   './',
   './index.html',
@@ -33,6 +33,8 @@ var SHELL = [
   './assets/js/components/picture.js',
   './assets/js/components/sound-clip.js',
   './assets/js/components/voice.js',
+  './assets/js/components/answer-sheet.js',
+  './assets/js/components/quizmaster.js',
   './assets/js/pages/index-page.js',
   './assets/js/pages/play-page.js',
   './assets/js/pages/load-page.js',

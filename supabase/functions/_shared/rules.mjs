@@ -11,9 +11,12 @@
 export const VOICES = { phrases: false, reading: false, music: true };
 
 export const DEFAULT_SETTINGS = {
-  mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples
+  mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples. Or 'master': see master.mjs
   teams: 0, // 0 = individual play, otherwise 2 to 6
   questions: 8,
+  rounds: 4, // these three are for QuizMaster mode
+  perRound: 5,
+  roundCategories: [], // one for each round. '' or missing = mixed, '*family' = the family's own questions
   truthPoints: 1000,
   foolPoints: 500,
   scaleFooling: true,
@@ -33,9 +36,9 @@ export const DEFAULT_SETTINGS = {
   read: 'off', // or 'tv' or 'phone': what reads questions and answers aloud. 'phone' is the host's
 };
 
-const CHOICES = { mode: ['bluff', 'quick'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
-/** Settings that don't affect scoring, so the host can change them during a game. */
-const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read'];
+const CHOICES = { mode: ['bluff', 'quick', 'master'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
+/** Settings that don't affect scoring, so the host can change them during a game. Rounds already asked keep their category. */
+const ANYTIME_KEYS = ['writeSecs', 'voteSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
@@ -50,6 +53,8 @@ const FULL_VALUE_UP_TO = 7; // people you could fool before each is worth less
 const LIMITS = {
   teams: [0, 6],
   questions: [1, 20],
+  rounds: [1, 10],
+  perRound: [1, 15],
   truthPoints: [0, 2000],
   foolPoints: [0, 1000],
   writeSecs: [0, 180],
@@ -75,6 +80,8 @@ export function mergeSettings(current, change, inGame = false) {
       next[key] = value === true;
     } else if (key === 'categories' && Array.isArray(value)) {
       next[key] = value.filter((c) => typeof c === 'string').slice(0, 50);
+    } else if (key === 'roundCategories' && Array.isArray(value)) {
+      next[key] = value.slice(0, LIMITS.rounds[1]).map((c) => (typeof c === 'string' ? c.slice(0, 60) : ''));
     }
   }
   return next;
@@ -168,7 +175,7 @@ export function quota(settings, playerCount) {
 
 /** Numbers of questions that give everyone equal turns at being shown, or [] if it is always equal. */
 export function evenQuestionCounts(settings, players) {
-  if (settings.mode === 'quick') return [];
+  if (settings.mode !== 'bluff') return [];
   const q = quota(settings, players.length);
   const groups = settings.teams
     ? groupBy(players, (p) => p.team).map((g) => [g.length, q.perTeam])

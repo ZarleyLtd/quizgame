@@ -62,16 +62,20 @@
 
   function isQuick() { return view.settings.mode === 'quick'; }
 
-  function host() { return view.players.filter(function (p) { return p.isHost; })[0]; }
+  function isMaster() { return view.settings.mode === 'master'; }
+
+  function host() { return isMaster() ? view.quizmaster : view.players.filter(function (p) { return p.isHost; })[0]; }
 
   function isLast() { return view.roundNo >= view.settings.questions; }
 
   function header(withClock) {
     clockNode = withClock ? el('span', 'clock') : null;
+    var doubled = !isMaster() && isLast() && view.settings.doubleFinal;
     return el('div', 'bar',
-      el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
+      isMaster() ? el('span', '', 'Round ' + view.quiz.round + ' of ' + view.quiz.rounds + ': ' + view.quiz.category +
+        (view.quiz.at && view.question ? '  ·  Question ' + view.quiz.at + ' of ' + view.quiz.count : '')) : el('span', '', 'Question ' + view.roundNo + ' of ' + view.settings.questions +
         (view.question && view.question.setBy ? ', set by ' + view.question.setBy : '')),
-      isLast() && view.settings.doubleFinal ? el('span', 'double', 'Double points') : null,
+      doubled ? el('span', 'double', 'Double points') : null,
       host() ? null : el('span', 'double', 'Needs a host'),
       el('span', 'room', 'Room ' + view.code),
       clockNode);
@@ -99,6 +103,9 @@
 
   function rules() {
     var s = view.settings;
+    if (isMaster()) {
+      return ['QuizMaster', Dom.plural(s.rounds, 'round') + ' of ' + Dom.plural(s.perRound, 'question'), s.teams ? s.teams + ' teams' : 'everyone for themselves', '1 point for each right answer'].join('  ·  ');
+    }
     var parts = [isQuick() ? 'Quick quiz' : 'Bluff', Dom.plural(s.questions, 'question')];
     if (view.family && s.source === 'family') parts.push(view.family.name + ' questions');
     parts.push(s.teams ? s.teams + ' teams' : 'everyone for themselves');
@@ -109,7 +116,7 @@
 
   /** Whether the question is still being asked, or everything for this stage is on screen. */
   function askingAt() {
-    return sync.now() < (view.stage === 'write' ? view.startAt : view.answersAt) ? { step: 'ask' } : { step: 'go' };
+    return sync.now() < (view.stage !== 'vote' ? view.startAt : view.answersAt) ? { step: 'ask' } : { step: 'go' };
   }
 
   /** The question, typed out letter by letter. The rest is there but unseen, so the lines don't move about. */
@@ -165,8 +172,16 @@
           el('p', 'lead', view.players.length ? Dom.plural(view.players.length, 'player') + ' in' : 'Waiting for the first player'),
           people)),
       el('p', 'foot', rules()),
-      el('p', 'foot dim', voiceProblem || (leader ? leader.name + ' starts the game' : 'Waiting for someone with a host account to run the game'))
+      el('p', 'foot dim', voiceProblem || (leader ? leader.name + (isMaster() ? ' is the quizmaster' : ' starts the game') : 'Waiting for someone with a host account to run the game'))
     ];
+  }
+
+  /** Who has answered. A crowd's names would cover a question that has a picture, so then it is only a number. */
+  function answered(list, done) {
+    if (view.question.picture && list.length > 12) {
+      return el('p', 'progress', list.filter(function (x) { return done.indexOf(x.id) >= 0; }).length + ' of ' + list.length + ' have answered');
+    }
+    return el('div', 'chips small', list.map(function (x) { return chip(x, done.indexOf(x.id) >= 0 ? ' done' : ' waiting'); }));
   }
 
   function write(at) {
@@ -177,9 +192,7 @@
     return [
       header(true),
       side ? el('div', 'split asking', el('div', 'main', middle), side) : middle,
-      el('div', 'chips small', view.players.filter(function (p) { return p.id !== view.sittingOut; }).map(function (p) {
-        return chip(p, done.indexOf(p.id) >= 0 ? ' done' : ' waiting');
-      }))
+      answered(view.players.filter(function (p) { return p.id !== view.sittingOut; }), done)
     ];
   }
 
@@ -194,6 +207,36 @@
       })),
       el('p', 'progress', (isQuick() ? '' : 'Which one is true?  ') + view.progress.done.length + ' of ' + view.progress.expected + (isQuick() ? ' have answered' : ' have voted'))
     ]);
+  }
+
+  /* QuizMaster mode */
+
+  function quiz(at) {
+    var q = view.quiz;
+    if (!view.question) {
+      return [header(false), el('div', 'middle', el('p', 'lead', 'Round ' + q.round + (q.last && q.rounds > 1 ? ', the last one' : '')), el('h2', 'question', q.category),
+        el('p', 'lead', Dom.plural(q.count, 'question')))];
+    }
+    var done = view.progress.done;
+    var side = picture();
+    var middle = el('div', 'middle', question('question'), el('p', 'lead' + (at.step === 'ask' ? ' unseen' : ''), 'Type your answer on your phone'));
+    return [header(true), side ? el('div', 'split asking', el('div', 'main', middle), side) : middle,
+      answered(view.entrants, done)];
+  }
+
+  function check() {
+    return [header(false), el('div', 'middle', el('h2', 'question', 'Round ' + view.quiz.round + ' is complete'),
+      el('p', 'lead', (view.quizmaster ? view.quizmaster.name : 'The quizmaster') + ' is checking the answers'))];
+  }
+
+  function answers(at) {
+    var parts = [header(false), el('h2', 'faded', view.question.text)];
+    var a = view.answer;
+    if (at.step !== 'truth') return beside(parts.concat(el('p', 'middle lead', 'The answer is…')));
+    var right = a.right;
+    var who = !right.length ? 'Nobody got it right!' : right.length === a.of && a.of > 1 ? 'Everyone got it right!' :
+      (right.length > 12 ? right.slice(0, 11).join(', ') + ' and ' + (right.length - 11) + ' more' : right.slice(0, -1).join(', ') + (right.length > 1 ? ' and ' : '') + right[right.length - 1]) + ' got it right';
+    return beside(parts.concat(el('div', 'middle', el('p', 'card truth', a.text), el('p', 'lead', who), a.fact ? el('p', 'fact', a.fact) : null)));
   }
 
   function optionByKey(key) {
@@ -320,6 +363,11 @@
         el('span', 'score', number(p.score))));
     }));
     if (!view.settings.teams) return players;
+    if (isMaster()) {
+      return el('ol', 'board teams', view.teams.map(function (t) {
+        return row(t, el('li', 'team-' + t.team, el('span', 'rank', t.rank), el('span', 'who', TEAMS[t.team]), el('span', 'score', number(t.score))));
+      }));
+    }
     return el('div', 'columns',
       el('ol', 'board teams', view.teams.map(function (t) {
         return row(t, el('li', 'team-' + t.team, el('span', 'rank', t.rank), el('span', 'who', TEAMS[t.team],
@@ -331,7 +379,7 @@
   }
 
   function scores() {
-    return [header(false), el('h1', '', 'Scores'), board()];
+    return [header(false), el('h1', '', isMaster() ? 'Scores after round ' + view.quiz.round : 'Scores'), board()];
   }
 
   /** The scores are added up before the winner is announced. Timed from when this screen first shows them. */
@@ -351,7 +399,7 @@
     return [el('h1', 'winner', text), board(), el('p', 'foot dim', 'The host can start another game from their phone')];
   }
 
-  var STAGES = { lobby: lobby, write: write, vote: vote, reveal: reveal, scores: scores, final: final };
+  var STAGES = { lobby: lobby, write: write, vote: vote, reveal: reveal, scores: scores, final: final, quiz: quiz, check: check, answers: answers };
 
   /* ---------- Drawing ---------- */
 
@@ -365,14 +413,19 @@
   /** Sounds, phrases and movement when something new comes on screen. Not when the page has only been reloaded. */
   function onScene(at, reloaded) {
     var stage = view.stage;
-    var asks = stage === 'write' || (stage === 'vote' && isQuick());
-    if (stage === 'write' || stage === 'vote') rememberScores();
+    var asks = stage === 'write' || (stage === 'quiz' && !!view.question) || (stage === 'vote' && isQuick());
+    if (stage === 'write' || stage === 'vote' || stage === 'quiz' || stage === 'check') rememberScores();
     if (reloaded) return;
     if (stage === 'scores') animateBoards(900, 900);
     if (at.step === 'tally') animateBoards(900, 2200);
     if (at.step === 'won' && view.players.length && view.players[0].score) confetti();
 
-    if (stage === 'write' || stage === 'vote') {
+    if (stage === 'quiz' || stage === 'check') {
+      if (at.step === 'ask') sound('question');
+      else if (!view.question) sound('vote');
+    } else if (stage === 'answers') {
+      if (at.step === 'truth') sound('truth');
+    } else if (stage === 'write' || stage === 'vote') {
       if (at.step === 'ask' || askedScene !== view.gameNo + ' ' + view.roundNo + ' ' + stage) {
         askedScene = view.gameNo + ' ' + view.roundNo + ' ' + stage;
         sound(asks ? 'question' : 'vote');
@@ -409,7 +462,8 @@
   /** Redraws only when something visible has changed. */
   function draw() {
     if (!view) return;
-    var at = view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' ? askingAt()
+    var at = view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' || (view.stage === 'quiz' && view.question) ? askingAt()
+      : view.stage === 'answers' ? { step: sync.now() < view.revealAt ? 'intro' : 'truth' }
       : view.stage === 'final' ? finalAt() : { step: '' };
     var looks = JSON.stringify([view, at, voiceProblem], function (k, v) {
       return k === 'now' || k === 'version' ? undefined : v;
@@ -449,7 +503,7 @@
       if (!view.paused && !waiting && left && left < 10 && left !== lastTick) sound('tick');
       if (!view.paused && !waiting && left === 10 && left !== lastTick) { sound('warning'); phrase('hurry'); }
       lastTick = left;
-      music = view.settings.music && !view.paused && !waiting && (left === null || left > 10) && !Clip.playing();
+      music = view.settings.music && !isMaster() && !view.paused && !waiting && (left === null || left > 10) && !Clip.playing();
       clockNode.className = 'clock' + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
     }
     Music.want(music); // it stops for the ding-ding

@@ -14,7 +14,7 @@ export const REVEAL_STEP_MS = 5500;
 const REVEAL_TRUTH_MS = 4000;
 const QUICK_REVEAL_MS = 1500;
 export const PHRASE_MS = 2600; // longer than any phrase that introduces a question
-const LETTER_MS = 65; // about 15 letters a second, a comfortable reading speed
+export const LETTER_MS = 65; // about 15 letters a second, a comfortable reading speed
 const PAUSE_MS = 1800; // between the question and the answers
 const CLIP_LEAD_MS = 2000; // time for the TV to fetch a question's sound
 const CLIP_GAP_MS = 400; // before and after it
@@ -210,14 +210,14 @@ export function resumePatch(snap, now) {
 /** Asks the TV to play the question's sound again. It is kept with the round, where the reveal's results also go. */
 export function replayPatch(snap, now) {
   const { stage } = snap.game;
-  if (!['write', 'vote', 'reveal'].includes(stage) || !clipMs(snap.round?.picture_url)) return null;
+  if (!['write', 'vote', 'reveal', 'quiz', 'answers'].includes(stage) || !clipMs(snap.round?.picture_url)) return null;
   return { round: { result: { ...snap.round.result, replay: now } } };
 }
 
 /** Same players, scores back to zero. */
 export function playAgain(snap, now) {
   return {
-    game: { ...toStage('lobby', now).game, round_no: 0, game_no: snap.game.game_no + 1, clear_round: true },
+    game: { ...toStage('lobby', now).game, round_no: 0, game_no: snap.game.game_no + 1, clear_round: true, quiz: null },
     players: snap.players.map((p) => ({ id: p.id, truth_score: 0, fool_score: 0, turns: 0, shown: 0 })),
   };
 }
@@ -272,7 +272,7 @@ function common(snap, now) {
     view.startAt = view.stageAt + at.start;
     view.letterMs = settings.teleprinter ? LETTER_MS : 0;
   }
-  if (game.stage === 'reveal' || game.stage === 'scores') {
+  if ((game.stage === 'reveal' || game.stage === 'scores') && round?.result?.gains) {
     view.reveal = {
       endsAt: Date.parse(game.reveal_ends_at),
       stepMs: REVEAL_STEP_MS,
@@ -311,7 +311,7 @@ export function playerView(snap, player, now) {
     view.options = snap.round.options.filter((o) => o !== own).map(({ key, text }) => ({ key, text }));
   }
   if (view.settings.read === 'phone' && view.me.isHost) view.speech = speech(snap);
-  if (stage === 'reveal' || stage === 'scores') {
+  if ((stage === 'reveal' || stage === 'scores') && snap.round?.result?.gains) {
     view.me.gain = snap.round.result.gains[player.id] || { truth: 0, fool: 0 };
     view.me.shown = snap.round.options.some((o) => o.authors.includes(player.id));
   }

@@ -19,6 +19,8 @@
   var menuOpen = false;
   var familyOpen = false;
   var claimed = '';      // the family this phone has already been matched to
+  var sheet = null;      // QuizMaster mode: this player's answers to the round
+  var panel = null;      // QuizMaster mode: what the quizmaster sees
   var hostLine = null;   // on the join form: whether this phone can host
 
   /* ---------- Talking to the server ---------- */
@@ -143,6 +145,8 @@
 
   function isQuick() { return view.settings.mode === 'quick'; }
 
+  function isMaster() { return view.settings.mode === 'master'; }
+
   /** This player set the question, so they take no part in it. */
   function sittingOut() { return view.sittingOut === view.me.id; }
 
@@ -158,10 +162,13 @@
   function onView(next) {
     view = next;
     waiting = tvFirst();
-    var key = [view.gameNo, view.roundNo, view.stage, tvFirst()].join();
+    // A quizmaster's round stays on one page, so that moving to the next question doesn't disturb anyone's typing.
+    var key = isMaster() && view.quiz ? [view.gameNo, view.quiz.round, view.stage, view.me.isHost, view.me.out, tvFirst()].join()
+      : [view.gameNo, view.roundNo, view.stage, tvFirst()].join();
     if (key !== stageKey) {
       stageKey = key;
       sections = {};
+      sheet = panel = null;
       draft = '';
       chosen = null;
       Dom.clear(root);
@@ -180,13 +187,13 @@
     if (!view) return;
     var shown = revealed();
     var score = view.me.score - (shown || !view.me.gain ? 0 : view.me.gain.truth + view.me.gain.fool);
-    section('top', [view.me.name, view.me.team, score, view.stage === 'lobby'], function () {
+    section('top', [view.me.name, view.me.team, view.me.out, score, view.stage === 'lobby'], function () {
       return [el('span', view.me.team ? 'chip team-' + view.me.team : 'chip', view.me.name),
-        el('span', 'score', view.stage === 'lobby' ? 'Room ' + code : number(score))];
+        el('span', 'score', view.stage === 'lobby' ? 'Room ' + code : view.me.out ? 'Quizmaster' : number(score))];
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
+    section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
@@ -210,29 +217,31 @@
 
   function lobby() {
     var s = view.settings;
-    section('people', [view.players, s.teams], function () {
+    section('people', [view.players, s.teams, view.me.out], function () {
+      var role = view.me.out ? el('p', '', 'You are the quizmaster, so you don\'t play.') : null;
       if (!s.teams) {
-        return [el('h2', '', Dom.plural(view.players.length, 'player')),
+        return [role, el('h2', '', Dom.plural(view.players.length, 'player')),
           el('div', 'chips', view.players.map(function (p) { return el('span', 'chip', p.name); }))];
       }
       var teams = [];
       for (var t = 1; t <= s.teams; t++) (function (n) {
         var members = view.players.filter(function (p) { return p.team === n; });
         var b = button('', 'team-pick team-' + n + (view.me.team === n ? ' mine' : ''), function (x) { act(x, 'team', { team: n }); });
+        b.disabled = !!view.me.out;
         b.appendChild(el('strong', '', TEAMS[n]));
         b.appendChild(el('span', '', members.map(function (p) { return p.name; }).join(', ') || 'Nobody yet'));
         teams.push(b);
       })(t);
-      return [el('h2', '', 'Choose your team'), teams, warnTeams(),
+      return [role, el('h2', '', view.me.out ? 'Teams' : 'Choose your team'), teams, warnTeams(),
         view.me.isHost ? button('Shuffle teams', 'quiet', function (b) { act(b, 'shuffle'); }) : null];
     });
     // Always there, even if empty, so that it keeps its place when a family code is added.
     section('setter', [view.family, view.me.setterId, s.teams], function () {
-      return view.family && view.family.setters.length ? setterChoice('Did you send in questions?') : null;
+      return view.family && view.family.setters.length && !view.me.out ? setterChoice('Did you send in questions?') : null;
     });
     if (view.me.isHost) {
-      section('family', [view.family, s.source], familyForm);
-      section('settings', [s, view.categories], settingsForm);
+      section('family', [view.family, s.source, s.mode], familyForm);
+      section('settings', [s, view.categories, view.family && view.family.name], settingsForm);
       section('even', [view.evenCounts, s.questions], function () {
         var counts = view.evenCounts || [];
         if (!counts.length || counts.indexOf(s.questions) >= 0) return null;
@@ -265,7 +274,7 @@
 
   /** If questions were sent in from this phone, no need to ask. */
   function claimOwn() {
-    if (!view.family || view.me.setterId || view.stage !== 'lobby' || claimed === view.family.id) return;
+    if (!view.family || view.me.out || view.me.setterId || view.stage !== 'lobby' || claimed === view.family.id) return;
     var id = (Dom.store('setters') || {})[view.family.id];
     if (!view.family.setters.some(function (s) { return s.id === id && !s.takenBy; })) return;
     claimed = view.family.id;
@@ -277,7 +286,7 @@
     if (f) {
       return [el('h2', '', f.name + ' questions'),
         el('p', 'hint', f.left ? Dom.plural(f.left, 'question') + ' not played yet. The library fills in when they run out.' : 'You have played them all, so new ones are needed.'),
-        choice('source', 'Questions to use', [['family', 'Ours first'], ['library', 'Library only']]),
+        isMaster() ? el('p', 'hint', 'To use them, choose them for a round below.') : choice('source', 'Questions to use', [['family', 'Ours first'], ['library', 'Library only']]),
         button('Stop using this family code', 'link', function (b) {
           Dom.store('family_code', null);
           act(b, 'family', { familyCode: '' });
@@ -311,7 +320,7 @@
     for (var t = 1; t <= view.settings.teams; t++) sizes.push(view.players.filter(function (p) { return p.team === t; }).length);
     var small = Math.min.apply(null, sizes);
     var large = Math.max.apply(null, sizes);
-    if (!view.settings.scaleTeams || !small || small * 2 >= large) return null;
+    if (isMaster() || !view.settings.scaleTeams || !small || small * 2 >= large) return null;
     return el('p', 'hint', 'One team is less than half the size of another, so its scores will be multiplied a lot. More even teams are fairer.');
   }
 
@@ -361,7 +370,7 @@
     };
     var voices = view.voices || {};
     return [toggle('teleprinter', 'Type out the questions on the TV'), toggle('sound', 'Sounds on the TV'),
-      voices.music ? toggle('music', 'Background music on the TV') : null,
+      voices.music && !isMaster() ? toggle('music', 'Background music on the TV') : null,
       voices.phrases ? toggle('phrases', 'Spoken phrases on the TV') : null, voices.reading ? read : null].filter(Boolean);
   }
 
@@ -406,8 +415,35 @@
     }));
   }
 
+  /** Where one round's questions come from, in QuizMaster mode. */
+  function roundCategory(round, label) {
+    var list = view.settings.roundCategories || [];
+    var options = [['', 'Mixed']].concat(view.family ? [['*family', view.family.name + ' family questions']] : [],
+      (view.categories || []).map(function (c) { return [c.name, c.name + ' (' + c.count + ')']; }));
+    var select = el('select', '', options.map(function (o) {
+      var node = el('option', '', o[1]);
+      node.value = o[0];
+      node.selected = o[0] === (list[round - 1] || '');
+      return node;
+    }));
+    select.onchange = function () {
+      var next = [];
+      for (var i = 0; i < view.settings.rounds; i++) next.push(i === round - 1 ? select.value : list[i] || '');
+      change(select, 'roundCategories', next);
+    };
+    return el('label', 'row', el('span', '', label), select);
+  }
+
+  var MODES = [['bluff', 'Bluff'], ['quick', 'Quick quiz'], ['master', 'QuizMaster']];
+  var ABOUT = {
+    bluff: 'Make up wrong answers, then spot the true one.',
+    quick: 'No writing. Just choose the right answer.',
+    master: 'You ask the questions and mark the answers. Everyone else types what they think is right.'
+  };
+
   function settingsForm() {
-    var bluff = !isQuick(); // Quick quiz has nothing to write, so nobody can be fooled
+    var bluff = view.settings.mode === 'bluff'; // the others have no wrong answers to write, so nobody can be fooled
+    if (isMaster()) return masterForm();
     var more = el('details', '', el('summary', '', 'More settings'),
       choice('truthPoints', bluff ? 'Points for the truth' : 'Points for a correct answer', POINTS([0, 250, 500, 750, 1000, 1500, 2000])),
       bluff && choice('foolPoints', 'Points for each person fooled', POINTS([0, 100, 250, 500, 750, 1000])),
@@ -428,16 +464,35 @@
     more.open = moreOpen;
     more.ontoggle = function () { moreOpen = more.open; };
     return [el('h2', '', 'Game settings'),
-      choice('mode', 'Game', [['bluff', 'Bluff'], ['quick', 'Quick quiz']]),
-      el('p', 'hint', bluff ? 'Make up wrong answers, then spot the true one.' : 'No writing. Just choose the right answer.'),
-      choice('teams', 'Play', [[0, 'Individually'], [2, '2 teams'], [3, '3 teams'], [4, '4 teams'], [5, '5 teams'], [6, '6 teams']]),
+      choice('mode', 'Game', MODES),
+      el('p', 'hint', ABOUT[view.settings.mode]),
+      choice('teams', 'Play', PLAY),
       choice('questions', 'Questions', range(3, 20)),
       more];
   }
 
+  function masterForm() {
+    var rounds = [];
+    for (var i = 1; i <= view.settings.rounds; i++) rounds.push(roundCategory(i, 'Round ' + i));
+    var more = el('details', '', el('summary', '', 'More settings'), comforts());
+    more.open = moreOpen;
+    more.ontoggle = function () { moreOpen = more.open; };
+    return [el('h2', '', 'Game settings'),
+      choice('mode', 'Game', MODES),
+      el('p', 'hint', ABOUT.master),
+      choice('teams', 'Play', PLAY),
+      view.settings.teams ? el('p', 'hint', 'Each team shares one answer sheet, and anyone in the team can fill it in.') : null,
+      choice('rounds', 'Rounds', range(1, 10)),
+      choice('perRound', 'Questions in each round', range(1, 15)),
+      el('h2', '', 'What each round is about'), rounds,
+      more];
+  }
+
+  var PLAY = [[0, 'Individually'], [2, '2 teams'], [3, '3 teams'], [4, '4 teams'], [5, '5 teams'], [6, '6 teams']];
+
   // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
   var DEFAULTS = {
-    mode: 'bluff', teams: 0, questions: 8, truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
+    mode: 'bluff', teams: 0, questions: 8, rounds: 4, perRound: 5, roundCategories: [], truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
     source: 'library', reports: true, sound: true, music: true, phrases: false, teleprinter: true, read: 'off'
   };
@@ -450,6 +505,7 @@
     delete last.source; // decided by whether this room has a family code
     var known = first.categories.map(function (c) { return c.name; });
     last.categories = (last.categories || []).filter(function (c) { return known.indexOf(c) >= 0; });
+    last.roundCategories = (last.roundCategories || []).map(function (c) { return known.indexOf(c) >= 0 ? c : ''; });
     act(null, 'settings', { settings: last });
   }
 
@@ -574,17 +630,61 @@
     });
   }
 
+  function nth(n) {
+    var ends = ['th', 'st', 'nd', 'rd'];
+    return n + (ends[(n % 100 - 20) % 10] || ends[n % 100] || ends[0]);
+  }
+
   function place() {
+    if (isMaster()) return quizPlace();
     var me = view.players.filter(function (p) { return p.id === view.me.id; })[0];
     var team = view.teams.filter(function (t) { return t.team === view.me.team; })[0];
-    var ends = ['th', 'st', 'nd', 'rd'];
-    function nth(n) { return n + (ends[(n % 100 - 20) % 10] || ends[n % 100] || ends[0]); }
     return [team ? el('p', 'place', TEAMS[team.team] + ' team: ' + nth(team.rank)) : null,
       el('p', team ? '' : 'place', 'You are ' + nth(me.rank) + ' of ' + view.players.length),
       el('p', 'gain', number(me.score))];
   }
 
+  /* ---------- QuizMaster mode ---------- */
+
+  function saveAnswer(id, text) {
+    return api('quizAnswer', { id: id, text: text }).then(function (next) { sync.accept(next); });
+  }
+
+  /** The quizmaster's panel, or a player's answer sheet. */
+  function quiz() {
+    if (view.me.isHost) {
+      if (!panel) {
+        panel = QuizMaster.create({
+          view: function () { return view; }, act: act, api: api, ask: ask, redraw: draw
+        });
+      }
+      return section('panel', panel.looks().concat([view.settings.roundCategories, view.categories]), function () { return panel.draw(roundCategory); });
+    }
+    if (view.me.out) return section('panel', 0, function () { return el('p', 'watch', 'Connect again to carry on as quizmaster'); });
+    if (view.stage !== 'quiz') {
+      section('note', view.stage, function () {
+        return el('p', 'hint', view.stage === 'check' ? 'The round is complete. The quizmaster is checking the answers.' : view.stage === 'answers' ? 'Watch the TV for the answers.' : '');
+      });
+    }
+    if (view.stage === 'scores') section('place', [view.players, view.teams], quizPlace);
+    if (!sheet) {
+      sheet = AnswerSheet.create(saveAnswer, sync.now);
+      section('answer-sheet', 0, function () { return [el('h2', '', 'Round ' + view.quiz.round + ' of ' + view.quiz.rounds + ': ' + view.quiz.category), sheet.node]; });
+    }
+    sheet.update(view);
+  }
+
+  function quizPlace() {
+    var mine = view.settings.teams ? view.teams.filter(function (t) { return t.team === view.me.team; })[0]
+      : view.players.filter(function (p) { return p.id === view.me.id; })[0];
+    if (!mine) return null;
+    var all = view.settings.teams ? view.teams : view.players;
+    return [el('p', 'place', (view.settings.teams ? TEAMS[mine.team] + ' team: ' : 'You are ') + nth(mine.rank) + ' of ' + all.length),
+      el('p', 'gain', number(mine.score))];
+  }
+
   function scores() {
+    if (isMaster()) return quiz();
     section('place', [view.players, view.teams], place);
   }
 
@@ -593,7 +693,7 @@
       section('place', 'tally', function () { return [el('h2', '', 'Watch the TV'), el('p', 'hint', 'Adding up the final scores…')]; });
       return;
     }
-    section('place', [view.players, view.teams], function () { return [el('h2', '', 'Game over')].concat(place()); });
+    section('place', [view.players, view.teams], function () { return [el('h2', '', 'Game over'), place()]; });
     if (view.me.isHost) section('again', 0, function () { return another('big'); });
   }
 
@@ -601,11 +701,11 @@
     return button('Start another game', style, function (b) { act(b, 'again'); });
   }
 
-  var STAGES = { lobby: lobby, write: write, vote: vote, reveal: reveal, scores: scores, final: final };
+  var STAGES = { lobby: lobby, write: write, vote: vote, reveal: reveal, scores: scores, final: final, quiz: quiz, check: quiz, answers: quiz };
 
   /* ---------- Host controls and the menu ---------- */
 
-  function hostPlayer() { return view.players.filter(function (p) { return p.isHost; })[0]; }
+  function hostPlayer() { return isMaster() ? view.quizmaster : view.players.filter(function (p) { return p.isHost; })[0]; }
 
   function becomeHost(anchor) {
     var fresh = !hostPlayer();
@@ -623,7 +723,8 @@
 
   /** Whether the question has a sound that the TV has already played. */
   function canReplay() {
-    return !!view.question && !!view.question.sound && !tvFirst() && ['write', 'vote', 'reveal'].indexOf(view.stage) >= 0;
+    return !!view.question && !!view.question.sound && !tvFirst() && !(view.stage === 'quiz' && sync.now() < view.startAt) &&
+      ['write', 'vote', 'reveal', 'quiz', 'answers'].indexOf(view.stage) >= 0;
   }
 
   function controls() {
@@ -631,7 +732,7 @@
     var host = view.me.isHost;
     var timed = stage === 'write' || stage === 'vote';
     var parts = [];
-    if (host && (stage === 'reveal' || stage === 'scores')) {
+    if (host && !isMaster() && (stage === 'reveal' || stage === 'scores')) {
       parts.push(button(stage === 'reveal' && !revealed() ? 'Skip ahead' : 'Next', 'big', function (b) { act(b, 'next', here()); }));
     }
     if (host && canReplay()) parts.push(button('Play the sound again', 'quiet', function (b) { act(b, 'replay'); }));
@@ -652,12 +753,12 @@
       }));
       items.push(el('div', '', timings()));
     }
-    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', comforts(), reportsToggle()));
-    if (stage !== 'lobby' && stage !== 'final' && view.family && view.family.setters.length) {
+    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', comforts(), isMaster() ? null : reportsToggle()));
+    if (stage !== 'lobby' && stage !== 'final' && view.family && view.family.setters.length && !view.me.out) {
       items.push(el('div', '', setterChoice('Your family questions')));
     }
     if (host && stage === 'final') items.push(another('quiet'));
-    if (host && stage !== 'final' && view.players.length > 1) {
+    if (host && stage !== 'final' && view.players.length > (isMaster() ? 0 : 1)) {
       var others = el('select', '', el('option', '', 'Remove a player…'), view.players.filter(function (p) { return !p.isHost; }).map(function (p) {
         var o = el('option', '', p.name);
         o.value = p.id;
@@ -674,7 +775,7 @@
     }
     if (host && stage !== 'lobby' && stage !== 'final') {
       items.push(button('End the game', 'quiet', function (b) {
-        ask('End the game now and show the final scores?', 'End it', true).then(function (yes) { if (yes) act(b, 'end'); });
+        ask('End the game now and show the final scores?' + (stage === 'quiz' || stage === 'check' ? ' This round won\'t count.' : ''), 'End it', true).then(function (yes) { if (yes) act(b, 'end'); });
       }));
     }
     if (!host && hostPlayer() && !Account.get()) items.push(button('Connect to a host account', 'quiet', connectToHost));
@@ -719,7 +820,11 @@
       code: code,
       spreadMs: 400,
       load: function () { return api('state'); },
-      pollMs: function (v, connected) { return v && v.stage === 'lobby' ? 4000 : connected ? 15000 : 4000; },
+      pollMs: function (v, connected) { 
+        // Answers in QuizMaster mode send no signal: the quizmaster and teammates look for them.
+        if (v && v.stage === 'quiz') return v.me.isHost ? 3000 : v.settings.teams || !connected ? 5000 : 15000;
+        return v && v.stage === 'lobby' ? 4000 : connected ? 15000 : 4000;
+      },
       onView: function (v) {
         trouble.hidden = true;
         onView(v);
@@ -740,7 +845,8 @@
   setInterval(function () {
     if (!view || !sync) return;
     Voice.follow(view, sync.now());
-    if (view.stage === 'reveal') draw(); // the result appears when the TV has finished
+    if (sheet) sheet.tick();
+    if (view.stage === 'reveal' || (view.stage === 'quiz' && view.me.isHost)) draw(); // the result appears when the TV has finished
     else if (waiting !== tvFirst()) onView(view);
     else tick();
   }, 250);

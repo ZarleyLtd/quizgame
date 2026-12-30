@@ -5,12 +5,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { cleanCode, cleanNickname, nicknameProblem, passwordProblem } from "../_shared/accounts.mjs";
 import {
-  cleanAnswer, isTooClose, MAX_PLAYERS, mergeSettings, normalise, shuffleTeams, sitOutLimit,
+  cleanAnswer, isTooClose, MAX_ANSWER_LENGTH, MAX_PLAYERS, mergeSettings, normalise, shuffleTeams, sitOutLimit,
 } from "../_shared/rules.mjs";
 import {
   closeVoting, closeWriting, hostOf, isDue, leaving, openQuestion, pausePatch, playAgain, playerView, present,
   replayPatch, resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
+import * as Master from "../_shared/master.mjs";
 import { QUICK_SAMPLES, readQuestions } from "../_shared/spreadsheet.mjs";
 import { checkQuestion, fileKind, PICTURE } from "../_shared/submissions.mjs";
 
@@ -89,6 +90,68 @@ async function nextQuestion(s: Any) {
   return toStage("final", Date.now());
 }
 
+/* ---------- QuizMaster mode ---------- */
+
+const isMaster = Master.isMaster;
+
+async function pickForRound(s: Any, round: number, count: number) {
+  const questions = await db("quiz_pick", Master.wanted(s, round, count));
+  const pictured = questions.filter((q: Any) => q.picture);
+  const urls = await links(pictured.map((q: Any) => q.picture), 24 * 3600);
+  pictured.forEach((q: Any, i: number) => q.pictureUrl = urls[i]);
+  return questions;
+}
+
+async function startRound(s: Any, round: number) {
+  const questions = await pickForRound(s, round, settingsOf(s).perRound);
+  if (!questions.length) {
+    throw new UserError(`There are no unused questions for round ${round} (${Master.categoryName(s, round)}). Choose another category for it`);
+  }
+  return Master.openRound(s, round, questions, Date.now());
+}
+
+/** The same game with another round's questions and answers, for looking back. */
+function withRound(s: Any, round: unknown) {
+  const n = Number(round);
+  if (!s.game.quiz || !n || n === s.game.quiz.round) return s;
+  return db("load_game", { code: s.game.code, quiz_round: n });
+}
+
+/** Whether the quizmaster was looking at this round, so that a late or double tap does nothing. */
+const sameRound = (s: Any, b: Any) => !!s.game.quiz && s.game.quiz.round === b.round;
+
+const MASTER: Record<string, (s: Any, b: Any) => Any> = {
+  quizShow: (s, b) => sameRound(s, b) ? Master.showPatch(s, Number(b.to), Date.now()) : null,
+  async quizSwap(s, b) {
+    if (!sameRound(s, b)) return null;
+    const [question] = await pickForRound(s, b.round, 1);
+    if (!question) throw new UserError("There are no other unused questions in this category");
+    return Master.swapPatch(s, String(b.id), question);
+  },
+  quizComplete: (s, b) => sameRound(s, b) ? Master.completePatch(s, Date.now()) : null,
+  async quizMark(s, b) {
+    const patch = Master.markPatch(await withRound(s, b.round), b);
+    // Once the scores are out, a changed mark shows everywhere.
+    return patch && { ...patch, ...(["quiz", "check"].includes(s.game.stage) && sameRound(s, b) ? { quiet: true } : {}) };
+  },
+  quizSeen(s, b) {
+    const patch = sameRound(s, b) ? Master.seenPatch(s, b.seen) : null;
+    return patch && { ...patch, quiet: true };
+  },
+  quizChecked: (s, b) => sameRound(s, b) ? Master.checkedPatch(s, b.seen, Date.now()) : null,
+  quizScores: (s, b) => sameRound(s, b) && s.game.stage === "answers" ? toStage("scores", Date.now()) : null,
+};
+
+/** Saves a player's or team's answer. It can be changed until the round is completed. */
+async function quizAnswer(s: Any, me: Any, body: Any) {
+  if (!s.game.quiz || me.id === s.game.host_id) throw new UserError("The quizmaster doesn't play");
+  const saved = await db("quiz_answer", {
+    game_id: s.game.id, round_id: String(body.id || ""), entrant: Master.entrantOf(s, me), player_id: me.id,
+    text: String(body.text || "").replace(/\s+/g, " ").trim().slice(0, MAX_ANSWER_LENGTH),
+  });
+  if (saved.error) throw new UserError("Too late, this round has closed", "TOO_LATE");
+}
+
 /* ---------- Pictures and sounds ---------- */
 
 const bucket = () => supabase.storage.from("quizgame");
@@ -144,12 +207,15 @@ function who(snap: Any, token: unknown) {
 
 const inPlay = (s: Any) => !["lobby", "final"].includes(s.game.stage);
 
+/** Everyone who takes part. A quizmaster doesn't. */
+const playing = (s: Any, settings = settingsOf(s)) => settings.mode === "master" ? Master.contestants(s) : present(s);
+
 /** Actions for the host only. Each returns a patch, or null for no change. */
 const HOST: Record<string, (s: Any, b: Any) => Any> = {
   settings(s, b) {
     const settings = mergeSettings(s.game.settings, b.settings, s.game.stage !== "lobby");
     const patch: Any = { game: { settings } };
-    if (settings.teams && settings.teams !== s.game.settings.teams) patch.players = shuffleTeams(present(s), settings.teams);
+    if (settings.teams && settings.teams !== s.game.settings.teams) patch.players = shuffleTeams(playing(s, settings), settings.teams);
     return patch;
   },
   /** Uses a family's questions, or stops using them if the code is empty. */
@@ -167,17 +233,22 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
   },
   shuffle(s) {
     return s.game.stage === "lobby" && settingsOf(s).teams
-      ? { players: shuffleTeams(present(s), settingsOf(s).teams) } : null;
+      ? { players: shuffleTeams(playing(s), settingsOf(s).teams) } : null;
   },
   start(s) {
     if (s.game.stage !== "lobby") return null;
-    const problem = startProblem(s);
+    const problem = isMaster(s) ? Master.startProblem(s) : startProblem(s);
     if (problem) throw new UserError(problem);
-    return nextQuestion(s);
+    return isMaster(s) ? startRound(s, 1) : nextQuestion(s);
   },
   // `stage` and `roundNo` say what the host was looking at, so a double tap can't skip a stage.
   next(s, b) {
     if (s.game.stage !== b.stage || s.game.round_no !== b.roundNo) return null;
+    if (s.game.stage === "answers") return Master.nextAnswer(s, Date.now());
+    if (s.game.stage === "scores" && isMaster(s)) {
+      const { round } = s.game.quiz;
+      return round >= settingsOf(s).rounds ? toStage("final", Date.now()) : startRound(s, round + 1);
+    }
     switch (s.game.stage) {
       case "write": case "vote": return closeStage(s);
       case "reveal": return s.game.round_no >= settingsOf(s).questions
@@ -200,11 +271,13 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
     return b.playerId === hostOf(s) ? null : leaving(s, b.playerId, Date.now());
   },
   end(s) {
-    return inPlay(s) ? toStage("final", Date.now()) : null;
+    if (!inPlay(s)) return null;
+    return isMaster(s) ? Master.endPatch(s, Date.now()) : toStage("final", Date.now());
   },
   again(s) {
     return s.game.stage === "final" ? playAgain(s, Date.now()) : null;
   },
+  ...MASTER,
 };
 
 const ANYONE: Record<string, (s: Any, b: Any, me: Any) => Any> = {
@@ -255,7 +328,10 @@ async function handle(body: Any, ip: string): Promise<Any> {
   if (action === "picture") return addPicture(body);
   if (action === "invites") return accountResult(await db("host_invites", body));
   if (action === "bulk") return bulk(body);
-  if (action === "tv") return tvView(await settle(await load(body.code)), Date.now());
+  if (action === "tv") {
+    const s = await settle(await load(body.code));
+    return (isMaster(s) ? Master.tvView : tvView)(s, Date.now());
+  }
 
   if (action === "join") {
     const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 16);
@@ -272,6 +348,12 @@ async function handle(body: Any, ip: string): Promise<Any> {
   if (action === "submit") {
     await submit(snap, me, body);
     snap = await load(body.code);
+  } else if (action === "quizAnswer") {
+    await quizAnswer(snap, me, body);
+    snap = await load(body.code);
+  } else if (action === "quizReview") {
+    if (hostOf(snap) !== me.id) throw new UserError("Only the host can do that", "NOT_HOST");
+    return { round: Number(body.round), marking: Master.masterSheet(await withRound(snap, body.round)) };
   } else if (action === "flag") {
     if (snap.question && settingsOf(snap).reports && ["reveal", "scores"].includes(snap.game.stage)) {
       await db("flag_question", { question_id: snap.question.id, reason: String(body.reason || "") });
@@ -293,7 +375,7 @@ async function handle(body: Any, ip: string): Promise<Any> {
     throw new UserError("Unknown action");
   }
   snap = await settle(snap);
-  return playerView(snap, who(snap, body.token), Date.now());
+  return (isMaster(snap) ? Master.playerView : playerView)(snap, who(snap, body.token), Date.now());
 }
 
 const SETTER_ERRORS: Record<string, string> = {

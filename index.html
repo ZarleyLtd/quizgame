@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="assets/css/phone.css?v=9">
+  <link rel="stylesheet" href="assets/css/phone.css?v=10">
   <link rel="stylesheet" href="assets/css/brief-message.css?v=1">
   <link rel="stylesheet" href="assets/css/jp-logo.css?v=1">
   <link rel="stylesheet" href="assets/css/working-indicator.css?v=1">
@@ -18,7 +18,7 @@
   <header class="brand with-account">QuizGame <small>by</small> <button type="button" class="jp-logo" aria-label="JP logo: tap to replay its animation"><img src="assets/icons/jpLogo-white-rotated-2000.png" alt="JP" width="37" height="22"></button></header>
   <main>
     <div id="guest">
-      <p>Make up an answer that sounds true, then spot the real one.</p>
+      <p>Quizzes and bluffing games for a room full of people. The TV asks, and you answer on your phone.</p>
       <form class="join">
         <label for="room">Room code, shown on the TV</label>
         <input id="room" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -30,26 +30,59 @@
     </div>
     <div id="host" hidden>
       <h1 id="welcome"></h1>
-      <h2>How it works</h2>
-      <p>The TV asks a question. Everyone makes up a believable wrong answer on their phone, then tries to spot the real one. You score for finding the truth and for fooling other people.</p>
-      <p class="hint">In a hurry? Choose Quick quiz in the settings. The answers are ready-made, and everyone just picks the right one.</p>
-      <h2>Start a game</h2>
-      <ol>
-        <li>On the TV or a laptop, open <strong id="address"></strong> and choose <strong>Show the game on this screen</strong>.</li>
-        <li>Scan the code on that screen with this phone, or type its four letters below. You will be running the game.</li>
-        <li>Everyone else scans the same code. They don't need an account.</li>
-        <li>Choose your settings, then tap <strong>Start the game</strong>.</li>
-      </ol>
       <form class="join">
         <label for="host-room">Room code, shown on the TV</label>
         <input id="host-room" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
         <button>Go to the game</button>
       </form>
-      <a class="button quiet" href="tv.html">Show the game on this screen</a>
-      <p class="hint">Use this if you are on the TV or laptop now. If the TV's own browser doesn't work, connect a laptop to the TV with an HDMI cable.</p>
+
+      <details class="fold">
+        <summary>Set up the TV <small>The same for every game</small></summary>
+        <ol>
+          <li>On the TV or a laptop, open <strong id="address"></strong> and choose <strong>Show the game on this screen</strong>.</li>
+          <li>Scan the code on that screen with this phone, or type its four letters above. You will be running the game.</li>
+          <li>Everyone else scans the same code. They don't need an account.</li>
+          <li>Choose the game and its settings on your phone, then tap <strong>Start the game</strong>.</li>
+        </ol>
+        <p class="hint">If the TV's own browser doesn't work, connect a laptop to the TV with an HDMI cable.</p>
+        <a class="button quiet" href="tv.html">Show the game on this screen</a>
+        <p class="hint">Use this button if you are on the TV or laptop now.</p>
+      </details>
+
+      <h2>Ways to play</h2>
+      <details class="fold">
+        <summary>Bluff <small>Make up answers and fool each other</small></summary>
+        <p>The TV asks a surprising question. Everyone makes up a believable wrong answer on their phone, then tries to spot the real one. You score for finding the truth and for fooling other people.</p>
+        <p><strong>To set it up:</strong> set up the TV, then choose <strong>Bluff</strong> under Game. Choose teams or individual play, and how many questions. You play too.</p>
+        <p class="hint">Best with 4 or more people.</p>
+      </details>
+      <details class="fold">
+        <summary>Quick quiz <small>Choose the right answer</small></summary>
+        <p>The answers are ready-made, and everyone just picks the right one before the time runs out. There is nothing to type.</p>
+        <p><strong>To set it up:</strong> set up the TV, then choose <strong>Quick quiz</strong> under Game. Choose teams or individual play, and how many questions. You play too.</p>
+        <p class="hint">Good when time is short, or for people who don't like typing.</p>
+      </details>
+      <details class="fold">
+        <summary>QuizMaster <small>A pub quiz, with you in charge</small></summary>
+        <p>You run the quiz and don't play. There are several rounds of questions, and everyone types what they think is the right answer. A team shares one answer sheet.</p>
+        <p><strong>To set it up:</strong> set up the TV, then choose <strong>QuizMaster</strong> under Game. Choose the number of rounds, the questions in each, and what each round is about.</p>
+        <p><strong>To run each round:</strong></p>
+        <ol>
+          <li>Your phone shows the next question and its answer. Swap it if you don't like it, or show it on the TV.</li>
+          <li>Players can go back and change their answers until you complete the round.</li>
+          <li>Answers are marked for you, green for right and red for wrong. Tap one to change it.</li>
+          <li>Complete the round to lock the answers, and check any that are left.</li>
+          <li>Show the answers on the TV one by one, then the scores.</li>
+        </ol>
+        <p class="hint">Keep your phone's screen out of sight, because it shows the answers.</p>
+      </details>
+
       <h2>More options</h2>
-      <ul id="options" class="sections"></ul>
-      <p class="hint">To keep QuizGame on your home screen, open your browser's menu and choose Install or Add to Home Screen.</p>
+      <div id="options"></div>
+      <details class="fold">
+        <summary>Add to your home screen</summary>
+        <p>Open your browser's menu and choose <strong>Install</strong> or <strong>Add to Home Screen</strong>.</p>
+      </details>
     </div>
   </main>
   <script src="assets/js/config/app-config.js?v=1"></script>
@@ -61,6 +94,6 @@
   <script src="assets/js/components/jp-logo.js?v=1"></script>
   <script src="assets/js/components/account.js?v=4"></script>
   <script src="assets/js/components/invites.js?v=1"></script>
-  <script src="assets/js/pages/index-page.js?v=3"></script>
+  <script src="assets/js/pages/index-page.js?v=4"></script>
 </body>
 </html>
