@@ -93,6 +93,7 @@ Each round goes through these stages, moved on by the quizmaster:
 | Answers | Each question, then its answer and who got it right | Each answer as the TV shows it | Next answer |
 | Scores | The scoreboard | Their place, saying if it is tied, their score for each round and the total. Then the whole round, marked | Start the next round. Earlier marks can still be changed, which changes the scores |
 
+- **Leaderboard:** the quizmaster's phone has a section that opens and closes, with everyone's place and total, including ties. It is open at the scores and closed otherwise. A round is added once the TV has shown all its answers. The final list comes after the TV announces the winner.
 - **Marking:** the app marks each answer and shows it green or red. It allows for spelling mistakes, extra words around the real answer, and a key word on its own such as a surname. A tap changes the mark, and never moves the answer in the list. The same answer always gets the same mark, whoever gives it, so the quizmaster marks it once.
 - **What needs checking:** an answer that nobody has marked yet is labelled. That includes a changed answer to a question already checked. Changing to the real answer, or to one already marked, needs nothing from the quizmaster.
 - **An answer that arrives as the quizmaster taps** is never accepted unseen. Only answers that were on the phone at that moment count as checked.
@@ -245,13 +246,14 @@ Accounts follow the shared Connect pattern (`cursor-sites-shared/account/USER_AC
 | **Host account** | Run games, load questions from a spreadsheet, and invite other hosts |
 | **No account** | Play, and send in family questions |
 
+- **Main page:** anyone connected can go back to the main page from the join form, the game menu and the final screen. Doing so doesn't leave the game, and entering the room code again returns to it.
 - **Becoming host:** the first connected player to join runs the game. If nobody in the room is connected, the TV says so and every phone offers **Connect to run this game**.
 - **Staying host:** hosting lasts only while that phone is connected. Signing out, switching the account off or resetting its password ends it, and the room then needs another host. The game and scores are kept.
 - **Joining again under the host's name** doesn't make someone the host unless they are connected too.
 - **The TV needs no account.** Opening a room does nothing until a host joins, and typing a password with a remote is hard.
 - **Games:** admins can see current, completed and partial games, with who played and their scores. A partial game was ended early, or had no activity for two hours. Lobbies show as current until they go quiet.
 - **Counts:** the accounts page shows how many games each account has hosted, started and completed. "Started" is every game they were in once a question was shown, including as host or quizmaster. "Completed" means that the game was played to its end and they were still there.
-- **Feedback:** admins have a round button at the bottom left of every phone page, never on the TV, for reporting a bug or idea with a screenshot. The Reports page lists the reports, with their status and a reply. They can hold questions, answers and names, so only admins can open them.
+- **Feedback:** admins, and hosts an admin has allowed to, have a round button at the bottom left of every phone page, never on the TV, for reporting a bug or idea with a screenshot. The Reports page lists the reports, with their status and a reply. They can hold questions, answers and names, so only admins see them all. A host sees only their own, with the replies, and can correct or delete one until it has been looked at. An admin allows a host with **Allow reports** on the Accounts page.
 - An admin can't switch off or demote their own account, so there is always at least one.
 
 ## 6. The TV screen
@@ -295,7 +297,7 @@ QuizGame follows the usual CursorSites structure: static HTML, plain CSS and van
 | `submit.html?family=` | Send in family questions |
 | `load.html` | Load questions from a spreadsheet. Needs a host or admin account |
 | `admin.html` | Manage the library, families, flagged questions and accounts, and see the games played. Needs an admin account |
-| `feedback.html` | Bug and idea reports. Needs an admin account |
+| `feedback.html` | Bug and idea reports. Needs an admin account, or a host account that may send reports |
 
 Hosts and admins can install the app on their home screen. `sw.js` is registered only for connected accounts, and leaves the TV pages alone.
 
@@ -324,7 +326,7 @@ Hosts and admins can install the app on their home screen. `sw.js` is registered
 | `question_accounts`, `question_families` | Which questions each account and each family has had, and when |
 | `contacts` | Which accounts have played in the same game |
 | `past_games` | Each game that reached its final screen, with its players and scores. Deleted after 30 days |
-| `feedback_reports` | Bugs and ideas sent by admins, with what was on their screen |
+| `feedback_reports` | Bugs and ideas sent by admins and allowed hosts, with what was on their screen |
 | `game_accounts` | Which accounts were in each game, whether they hosted it, and whether they completed it. No names or scores |
 
 **Old games:** a room that never starts a game is deleted after a day without use, and any other after 30 days, with its players' names, answers and scores. This happens when someone opens a new room. `question_accounts`, `question_families`, `contacts` and `game_accounts` outlive the games. Triggers on `games` and `players` fill them in.

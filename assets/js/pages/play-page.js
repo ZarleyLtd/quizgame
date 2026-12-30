@@ -17,11 +17,13 @@
   var chosen = null;     // the vote being sent
   var moreOpen = false;
   var menuOpen = false;
+  var boardOpen = { scores: true, other: false }; // the quizmaster's leaderboard
   var familyOpen = false;
   var claimed = '';      // the family this phone has already been matched to
   var sheet = null;      // QuizMaster mode: this player's answers to the round
   var panel = null;      // QuizMaster mode: what the quizmaster sees
   var hostLine = null;   // on the join form: whether this phone can host
+  var backLine = null;   // and for those who can, the way back to the main page
 
   /* ---------- Talking to the server ---------- */
 
@@ -94,14 +96,18 @@
       event.preventDefault();
       join(input.value.trim(), false, go);
     };
-    page(el('h1', '', 'Join the game'), el('p', '', note || 'Joining room ' + code), form);
+    backLine = el('div');
+    page(backLine, el('h1', '', 'Join the game'), el('p', '', note || 'Joining room ' + code), form);
     hostLine = root.appendChild(el('div'));
     drawHostLine();
     if (!input.value) input.focus();
   }
 
+  function mainPage() { location.href = 'index.html'; }
+
   function drawHostLine() {
     var me = Account.get();
+    Dom.add(Dom.clear(backLine), [me ? button('← Back to main page', 'link back', mainPage) : null]);
     Dom.clear(hostLine).appendChild(me ? el('p', 'hint', 'Connected as ' + me.nickname + ', so you can run the game.')
       : button('Running the game? Connect', 'link', function () { Account.connect(); }));
   }
@@ -724,8 +730,11 @@
           view: function () { return view; }, act: act, api: api, ask: ask, redraw: draw
         });
       }
+      // Above the answers being marked, but below the button for the next round.
+      if (view.stage !== 'scores') leaderboard();
       var hold = keepPlace();
       section('panel', panel.looks().concat([view.settings.roundCategories, view.categories]), function () { return panel.draw(roundCategory); });
+      if (view.stage === 'scores') leaderboard();
       return hold();
     }
     if (view.me.out) return section('panel', 0, function () { return el('p', 'watch', 'Connect again to carry on as quizmaster'); });
@@ -742,7 +751,30 @@
     sheet.update(view);
   }
 
+  /** Everyone's places so far, for the quizmaster. A round is added once the TV has shown all its answers. */
+  function leaders() {
+    var all = view.settings.teams ? view.teams : view.players;
+    return el('ol', 'tally leaders', all.map(function (x) {
+      var level = all.filter(function (y) { return y.rank === x.rank; }).length > 1;
+      return el('li', '', el('span', '', el('small', '', nth(x.rank) + (level ? '=' : '')), ' ', x.team && !x.name ? TEAMS[x.team] + ' team' : x.name), el('strong', '', number(x.score)));
+    }));
+  }
+
+  function leaderboard() {
+    var when = view.stage === 'scores' ? 'scores' : 'other';
+    var done = view.quiz.round - (view.stage === 'scores' ? 0 : 1);
+    section('leaders', [view.players, view.teams, done], function () {
+      var box = el('details', 'fold', el('summary', '', 'Leaderboard ', el('small', '', done ? 'After round ' + done + ' of ' + view.quiz.rounds : 'No scores yet')),
+        done ? leaders() : null,
+        when === 'other' ? el('p', 'hint', 'Round ' + view.quiz.round + ' is added when the TV has shown all its answers.') : null);
+      box.open = boardOpen[when];
+      box.ontoggle = function () { boardOpen[when] = box.open; };
+      return box;
+    });
+  }
+
   function quizPlace() {
+    if (view.me.out) return leaders();
     var mine = view.settings.teams ? view.teams.filter(function (t) { return t.team === view.me.team; })[0]
       : view.players.filter(function (p) { return p.id === view.me.id; })[0];
     if (!mine) return null;
@@ -764,7 +796,9 @@
       return;
     }
     section('place', [view.players, view.teams, view.me.rounds], function () { return [el('h2', '', 'Game over'), place()]; });
-    if (view.me.isHost) section('again', 0, function () { return another('big'); });
+    section('again', [view.me.isHost, !!Account.get()], function () {
+      return [view.me.isHost ? another('big') : null, Account.get() ? button('Main page', 'quiet', mainPage) : null];
+    });
   }
 
   function another(style) {
@@ -858,6 +892,9 @@
       items.push(button('Account: ' + Account.get().nickname, 'quiet', function () {
         Account.menu(host ? 'If you sign out, this game will need someone else to run it.' : '');
       }));
+    }
+    if (Account.get()) {
+      items.push(button('Main page', 'quiet', mainPage), el('p', 'hint', 'You stay in the game. To come back, enter room code ' + code + ' there.'));
     }
     items.push(button('Leave the game', 'quiet', function (b) {
       ask(host ? 'Leave this game? Someone else with a host account will have to run it.' : 'Leave this game?', 'Leave', true).then(function (yes) {

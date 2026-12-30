@@ -1,6 +1,6 @@
 /**
  * Our settings for the shared feedback report button (feedback-report.js, synced from cursor-sites-shared/feedback/).
- * Only admins can report, so only their phones load it. Never add this to the TV pages.
+ * Only admins, and hosts an admin has allowed, can report. Only their phones load it. Never add this to the TV pages.
  */
 (function () {
   'use strict';
@@ -8,10 +8,10 @@
   var VERSION = '1';
   var loaded = false;
 
-  /** Keep in step with quizgame.feedback(), which refuses anyone else. */
+  /** Keep in step with quizgame.may_report() in the database, which refuses anyone else. */
   function canReport() {
     var me = Dom.store('account');
-    return !!me && me.role === 'admin';
+    return !!me && (me.role === 'admin' || !!me.reports);
   }
 
   window.FeedbackReportConfig = {
@@ -32,7 +32,7 @@
     }
   };
 
-  /** Loads the button for an admin, or shows or hides it if the account has changed. */
+  /** Loads the button for someone who can report, or shows or hides it if the account has changed. */
   function update() {
     if (window.FeedbackReport) return FeedbackReport.refresh();
     if (loaded || !canReport()) return;

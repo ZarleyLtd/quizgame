@@ -36,12 +36,12 @@ QuizGame is a party game shown on a TV and played on phones. `docs/design.md` is
 
 ## Feedback reports
 
-Shared CursorSites pattern (spec `cursor-sites-shared/feedback/FEEDBACK_REPORT.md`). Admins get a round report button (bottom left) that sends a Bug or Idea with a screenshot, the page's text and what is filled in. `feedback-report.js`, `feedback-report.css` and `vendor/modern-screenshot.js` are synced by `sync-ui.ps1`: never edit them here. When they change, raise `VERSION` in `feedback-config.js` and `CACHE` in `sw.js`.
+Shared CursorSites pattern (spec `cursor-sites-shared/feedback/FEEDBACK_REPORT.md`). Admins, and hosts an admin has allowed, get a round report button (bottom left) that sends a Bug or Idea with a screenshot, the page's text and what is filled in. `feedback-report.js`, `feedback-report.css` and `vendor/modern-screenshot.js` are synced by `sync-ui.ps1`: never edit them here. When they change, raise `VERSION` in `feedback-config.js` and `CACHE` in `sw.js`.
 
-- **Loading:** `assets/js/config/feedback-config.js` is on every phone page and loads the rest only for a connected admin, so players' phones don't download it. It must never go on the TV pages; a test checks this.
+- **Loading:** `assets/js/config/feedback-config.js` is on every phone page and loads the rest only for a connected account that can report, so players' phones don't download it. It must never go on the TV pages; a test checks this.
 - **Table** `quizgame.feedback_reports` on project `yzyipxvlsoxfphwobfkb`; pictures in the private bucket `quizgame-feedback` (`<reportId>/<n>.jpg`). Server code: `FEEDBACK` in `quizgame-api/index.ts`, checks in `_shared/feedback.mjs`, and the SQL function `quizgame.feedback()`.
 - **Tenant:** none.
-- **Who may report:** admins, who are also the reviewers. `canReport` in `feedback-config.js` and the role check in `quizgame.feedback()`: change both together.
+- **Who may report:** admins, who are also the reviewers, and hosts with `accounts.can_report` (**Allow reports** on the Accounts page). Hosts see only their own reports, and can change one only while it is *new*. `canReport` in `feedback-config.js` and `quizgame.may_report()`: change both together.
 - **Pages to files** (`page` in a report):
   - `home`: `index.html`, `index-page.js`, `invites.js`
   - `play`: `play.html`, `play-page.js`, and in QuizMaster mode `quizmaster.js` (host) and `answer-sheet.js` (player). `context.page` holds the room, mode, stage and round

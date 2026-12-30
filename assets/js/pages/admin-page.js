@@ -239,6 +239,7 @@
       }, problem(make));
     };
     page('Accounts', [el('p', 'hint', 'Hosts can run games. Admins can do everything, including this page. Players need no account.'),
+      el('p', 'hint', 'Allow reports gives a host the round button for sending bugs and ideas. It appears the next time they open a page.'),
       el('p', 'hint', 'Started counts every game they were in, including as host or quizmaster. Completed counts those they stayed in to the end.'),
       el('ul', 'questions', r.accounts.map(account)),
       r.invites.length ? el('h2', '', 'Invites not used yet') : null,
@@ -260,10 +261,14 @@
       };
     }
     return el('li', a.active ? '' : 'off', el('h2', '', a.nickname),
-      el('p', 'hint', [a.role === 'admin' ? 'Admin' : 'Host', a.me ? 'you' : a.note, 'last used ' + Invites.when(a.lastSeen), a.active ? '' : 'switched off'].filter(Boolean).join(' · ')),
+      el('p', 'hint', [a.role === 'admin' ? 'Admin' : 'Host', a.role !== 'admin' && a.reports ? 'can send reports' : '', a.me ? 'you' : a.note, 'last used ' + Invites.when(a.lastSeen), a.active ? '' : 'switched off'].filter(Boolean).join(' · ')),
       el('p', 'hint', 'Games: ' + a.games.hosted + ' hosted · ' + a.games.started + ' started · ' + a.games.completed + ' completed'),
       a.me ? null : el('div', 'tools',
         a.active ? button('Reset password', 'quiet', sure('Make a reset code for ' + a.nickname + '? You send them a link for choosing a new password. It works for 24 hours.', 'Make a code', 'account_reset', { id: a.id })) : null,
+        a.active && a.role !== 'admin' ? button(a.reports ? 'Stop reports' : 'Allow reports', 'quiet', function (b) {
+          var top = window.scrollY;
+          api('account_reports', { id: a.id, allow: !a.reports }).then(function (r) { drawAccounts(r); window.scrollTo(0, top); }, problem(b));
+        }) : null,
         a.active ? button('Make ' + (other === 'admin' ? 'an admin' : 'a host only'), 'quiet',
           sure(other === 'admin' ? 'Make ' + a.nickname + ' an admin? They will be able to see every question and change accounts.' : 'Make ' + a.nickname + ' a host only? They will no longer be able to use this page.',
             'Change it', 'account_role', { id: a.id, role: other })) : null,

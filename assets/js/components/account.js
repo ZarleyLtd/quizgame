@@ -7,7 +7,7 @@
 
   var el = Dom.el;
   var button = Dom.button;
-  var me = Dom.store('account'); // { token, nickname, role }
+  var me = Dom.store('account'); // { token, nickname, role, reports }
   var box = null;                // the open dialog
   var finish = null;
 
@@ -200,7 +200,7 @@
   // Ends here if the account was switched off, reset or signed out elsewhere. No connection is not a reason to forget it.
   if (me) {
     call('whoami').then(function (a) {
-      if (me) set({ token: me.token, nickname: a.nickname, role: a.role });
+      if (me) set({ token: me.token, nickname: a.nickname, role: a.role, reports: a.reports });
     }, function (e) { if (e.code === 'NOT_CONNECTED') set(null); });
   }
   drawChip();

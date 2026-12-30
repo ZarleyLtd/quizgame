@@ -501,6 +501,8 @@ const MAX_REPORT_PICTURE = 1024 * 1024;
 const FEEDBACK_ERRORS: Record<string, string> = {
   NO_REPORT: "That report doesn't exist any more",
   RATE_LIMITED: "Too many reports in the last hour. Try again later",
+  REVIEWED: "This report has been looked at, so it can't be changed now",
+  NOT_REPORTER: "Your account can't send reports. An admin can allow it",
   BAD_DUPLICATE: "Give the ID of the other report that this one repeats",
 };
 
@@ -561,7 +563,7 @@ const FEEDBACK: Record<string, (body: Any) => Promise<Any>> = {
   setFeedbackStatus: async (body) => ({ report: (await feedbackDb("status", body, checked(checkReview(body)).review)).report }),
   /** A marked picture replaces the stored one. The unmarked original isn't kept. */
   async editFeedback(body) {
-    const { paths } = await feedbackDb("get", body);
+    const { paths } = await feedbackDb("get", body, { for_edit: true });
     const { edit, replace, add } = checked(checkEdit(body, paths.length));
     const puts = [
       ...replace.map((x: Any) => ({ path: paths[x.index], bytes: reportPicture(x) })),

@@ -56,7 +56,10 @@
       ])
     ] : [
       fold('Questions', 'Load your own', [entry('Load questions', 'Add your own questions from a spreadsheet.', 'load.html')]),
-      fold('People', 'Invite a host, and your own account', [entry('Invite a host', 'Let someone else run games too.', Invites.open), mine])
+      fold('People', 'Invite a host, and your own account', [entry('Invite a host', 'Let someone else run games too.', Invites.open), mine]),
+      me.reports ? fold('Feedback', 'Tell us about a bug or an idea', [
+        entry('Your reports', 'See what you have sent, and the replies. To send one, tap the round button at the bottom left of any page.', 'feedback.html')
+      ]) : null
     ]);
   }
 

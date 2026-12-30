@@ -1,4 +1,5 @@
-/** The Reports page: bugs and ideas sent with the report button. Admins see them all, and can correct, answer and delete them. */
+/** The Reports page: bugs and ideas sent with the report button. Admins see them all, and can correct, answer and delete them.
+ * A host who may send reports sees only their own, and can correct or delete one until it has been looked at. */
 (function () {
   'use strict';
 
@@ -10,6 +11,7 @@
   var MAX_PICTURES = 3;
   var status = 'all';
   var reports = [];
+  var reviewer = false;
 
   function api(action, body, message) {
     var full = { token: Account.token() };
@@ -32,17 +34,18 @@
 
   function needAccount() {
     var me = Account.get();
-    page([el('p', '', me ? 'You are connected as ' + me.nickname + '. This page needs an admin account.' : 'Connect with an admin account to use this page.'),
-      me ? button('Change account', '', function () { Account.menu(); }) : button('Connect', '', function () { Account.connect('This page needs an admin account.'); })]);
+    page([el('p', '', me ? 'You are connected as ' + me.nickname + '. This account can\'t send reports. An admin can allow it.' : 'Connect with an account that can send reports to use this page.'),
+      me ? button('Change account', '', function () { Account.menu(); }) : button('Connect', '', function () { Account.connect('This page needs an account that can send reports.'); })]);
   }
 
   function load(before) {
     return api('listFeedback', { status: status, before: before }).then(function (r) {
+      reviewer = r.canReview;
       reports = before ? reports.concat(r.reports) : r.reports;
       draw(r);
     }, function (e) {
       if (e.code === 'NOT_CONNECTED') return Account.forget(); // the page then asks for an account
-      if (e.code === 'NOT_ADMIN') return needAccount();
+      if (e.code === 'NOT_REPORTER') return needAccount();
       page([el('p', 'flag', e.message), button('Try again', 'quiet', function () { load(); })]);
     });
   }
@@ -57,7 +60,8 @@
     }));
     select.setAttribute('aria-label', 'Show');
     select.onchange = function () { status = select.value; load(); };
-    page([el('p', 'hint', 'Bugs and ideas sent with the round button at the bottom left of each page. A report may show questions and answers.'), select,
+    page([el('p', 'hint', reviewer ? 'Bugs and ideas sent with the round button at the bottom left of each page. A report may show questions and answers.'
+      : 'Bugs and ideas you have sent. To send another, tap the round button at the bottom left of any page.'), select,
       reports.length ? el('ul', 'questions', reports.map(item)) : el('p', '', status === 'all' ? 'No reports yet.' : 'No reports with this status.'),
       r.nextBefore ? button('Show older reports', 'quiet', function () { load(r.nextBefore); }) : null]);
   }
@@ -108,7 +112,34 @@
     return el('details', '', el('summary', '', 'What was captured'), facts, r.pageText ? el('pre', 'fb-text', r.pageText) : null);
   }
 
+  function pageLink(r) {
+    if (!/^https?:\/\//.test(r.url || '')) return null;
+    var link = el('a', '', 'Open this page');
+    link.href = r.url;
+    return el('p', '', link);
+  }
+
+  function display(r, parts) {
+    Account.show(kindName(r.kind) + ' from ' + r.reporterHandle, [el('p', 'hint', when(r.createdAt) + (r.page ? ' · ' + r.page + ' page' : '')), parts]);
+    if (document.activeElement) document.activeElement.blur(); // no keyboard over the report
+  }
+
+  /** The sender's own report once it has been looked at, to read only. */
+  function showReviewed(r) {
+    display(r, [el('p', 'fb-words', r.description),
+      el('div', 'fb-pictures', r.images.map(function (x) {
+        if (!x.url) return el('p', 'hint', 'A picture is missing');
+        var img = el('img');
+        img.src = x.url;
+        img.alt = 'A picture sent with the report';
+        return el('figure', '', img);
+      })), pageLink(r),
+      el('p', '', el('strong', '', statusName(r.status))), r.reviewNote ? el('p', 'fb-words', 'Reply: ' + r.reviewNote) : null,
+      captured(r), button('Close', 'link', Account.close)]);
+  }
+
   function show(r) {
+    if (!reviewer && r.status !== 'new') return showReviewed(r);
     var marked = {}; // place of a stored picture → the marked copy, sent on Save
     var added = [];
     var kinds = ['bug', 'idea'].map(function (k) {
@@ -189,7 +220,7 @@
       error.textContent = '';
       b.disabled = true;
       // The review goes first: if it is refused, the pictures aren't added twice on the next try.
-      api('setFeedbackStatus', { id: r.id, status: state.value, reviewNote: note.value, duplicateOf: state.value === 'duplicate' ? same.value.trim() : '' }, 'Saving…')
+      (reviewer ? api('setFeedbackStatus', { id: r.id, status: state.value, reviewNote: note.value, duplicateOf: state.value === 'duplicate' ? same.value.trim() : '' }, 'Saving…') : Promise.resolve())
         .then(function () { if (Object.keys(edit).length > 1) return api('editFeedback', edit, 'Saving…'); })
         .then(function () { Account.close(); return load(); })
         .catch(function (e) { b.disabled = false; fail(e); });
@@ -201,23 +232,17 @@
       });
     }
 
-    var link = null;
-    if (/^https?:\/\//.test(r.url || '')) {
-      link = el('a', '', 'Open this page');
-      link.href = r.url;
-    }
     drawPictures();
-    Account.show(kindName(r.kind) + ' from ' + r.reporterHandle, [el('p', 'hint', when(r.createdAt) + (r.page ? ' · ' + r.page + ' page' : '')),
+    display(r, [
       el('div', 'fb-kind', kinds.map(function (k) { return el('label', '', k, kindName(k.value)); })),
-      field('Description', description), pictures, attach, file, link ? el('p', '', link) : null,
-      field('Status', state), sameField, field('Reply to the reporter', note),
-      el('p', 'hint', 'Plan item or fix: ' + (r.planRef || 'none yet. The review fills this in')),
+      field('Description', description), pictures, attach, file, pageLink(r),
+      reviewer ? [field('Status', state), sameField, field('Reply to the reporter', note),
+      el('p', 'hint', 'Plan item or fix: ' + (r.planRef || 'none yet. The review fills this in'))] : null,
       captured(r), error, button('Save', '', save), button('Delete this report', 'quiet', remove), button('Close', 'link', Account.close)]);
-    if (document.activeElement) document.activeElement.blur(); // no keyboard over the report
   }
 
   function start() {
-    if (!Account.get() || Account.get().role !== 'admin') needAccount();
+    if (!FeedbackReportConfig.canReport()) needAccount();
     else load();
   }
 
