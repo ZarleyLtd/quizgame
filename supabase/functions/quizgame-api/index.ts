@@ -11,6 +11,7 @@ import {
   closeVoting, closeWriting, hostOf, isDue, leaving, openQuestion, pausePatch, playAgain, playerView, present,
   replayPatch, resumePatch, setterOf, settingsOf, startProblem, toStage, tvView,
 } from "../_shared/stages.mjs";
+import { checkEdit, checkList, checkReport, checkReview, isId } from "../_shared/feedback.mjs";
 import { gamesList } from "../_shared/games.mjs";
 import * as Master from "../_shared/master.mjs";
 import { QUICK_SAMPLES, readQuestions } from "../_shared/spreadsheet.mjs";
@@ -155,7 +156,7 @@ async function quizAnswer(s: Any, me: Any, body: Any) {
 
 /* ---------- Pictures and sounds ---------- */
 
-const bucket = () => supabase.storage.from("quizgame");
+const bucket = (name = "quizgame") => supabase.storage.from(name);
 const MAX_PICTURE = 200 * 1024; // browsers aim for half this
 const MAX_FILE = 500 * 1024;    // 10 seconds of sound is about 430 KB
 
@@ -183,9 +184,9 @@ async function addPicture(body: Any) {
 }
 
 /** Temporary links, in the same order. */
-async function links(paths: string[], seconds: number): Promise<(string | null)[]> {
+async function links(paths: string[], seconds: number, from = "quizgame"): Promise<(string | null)[]> {
   if (!paths.length) return [];
-  const { data, error } = await bucket().createSignedUrls(paths, seconds);
+  const { data, error } = await bucket(from).createSignedUrls(paths, seconds);
   if (error) throw new Error("links: " + error.message);
   return paths.map((path) => data.find((d: Any) => d.path === path)?.signedUrl || null);
 }
@@ -329,6 +330,7 @@ async function handle(body: Any, ip: string): Promise<Any> {
   if (action === "picture") return addPicture(body);
   if (action === "invites") return accountResult(await db("host_invites", body));
   if (action === "bulk") return bulk(body);
+  if (FEEDBACK[action]) return FEEDBACK[action](body);
   if (action === "tv") {
     const s = await settle(await load(body.code));
     return (isMaster(s) ? Master.tvView : tvView)(s, Date.now());
@@ -485,6 +487,90 @@ async function bulk(body: Any) {
   const result = accountResult(await db("bulk_questions", { ...args, questions }));
   return { ...result, problems: problems.slice(0, 50), problemCount: problems.length, few, pictures, example: questions[0] || null };
 }
+
+/* ---------- Feedback reports ---------- */
+
+const REPORTS = "quizgame-feedback";
+const MAX_REPORT_PICTURE = 1024 * 1024;
+
+const FEEDBACK_ERRORS: Record<string, string> = {
+  NO_REPORT: "That report doesn't exist any more",
+  RATE_LIMITED: "Too many reports in the last hour. Try again later",
+  BAD_DUPLICATE: "Give the ID of the other report that this one repeats",
+};
+
+/** Throws a check's problem, or returns the rest. */
+function checked(result: Any) {
+  if (result.problem) throw new UserError(result.problem);
+  return result;
+}
+
+async function feedbackDb(op: string, body: Any, args: Any = {}) {
+  if (body.id !== undefined && !isId(body.id)) throw new UserError(FEEDBACK_ERRORS.NO_REPORT, "NO_REPORT");
+  const result = await db("feedback", { id: body.id, ...args, op, token: String(body.token || "") });
+  if (FEEDBACK_ERRORS[result.error]) throw new UserError(FEEDBACK_ERRORS[result.error], result.error);
+  return accountResult(result);
+}
+
+/** The bytes of a JPEG sent as a data address. */
+function reportPicture(image: Any): Uint8Array {
+  const data = String(image?.base64 || "").replace(/^data:[^,]*,/, "");
+  if (data.length > MAX_REPORT_PICTURE * 1.4) throw new UserError("That picture is too big");
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  } catch {
+    throw new UserError("A picture didn't arrive properly. Please try again");
+  }
+  if (fileKind(bytes)?.type !== "image/jpeg") throw new UserError("That isn't a picture we can use");
+  if (bytes.length > MAX_REPORT_PICTURE) throw new UserError("That picture is too big");
+  return bytes;
+}
+
+async function storeReportPicture(path: string, bytes: Uint8Array) {
+  const { error } = await bucket(REPORTS).upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+  if (error) throw new Error("upload: " + error.message);
+}
+
+async function withPictures({ report, paths }: Any) {
+  return { report: { ...report, images: (await links(paths, 3600, REPORTS)).map((url) => ({ url })) } };
+}
+
+const FEEDBACK: Record<string, (body: Any) => Promise<Any>> = {
+  async submitFeedback(body) {
+    await feedbackDb("may_send", { token: body.token });
+    const { report } = checked(checkReport(body));
+    const pictures = (body.images || []).map(reportPicture);
+    const id = crypto.randomUUID();
+    const paths = pictures.map((_: Uint8Array, i: number) => `${id}/${i + 1}.jpg`);
+    try {
+      await Promise.all(pictures.map((bytes: Uint8Array, i: number) => storeReportPicture(paths[i], bytes)));
+      return await feedbackDb("add", { token: body.token }, { ...report, id, paths });
+    } catch (e) {
+      if (paths.length) await bucket(REPORTS).remove(paths);
+      throw e;
+    }
+  },
+  listFeedback: (body) => feedbackDb("list", { token: body.token }, checked(checkList(body)).list),
+  getFeedback: async (body) => withPictures(await feedbackDb("get", body)),
+  setFeedbackStatus: async (body) => ({ report: (await feedbackDb("status", body, checked(checkReview(body)).review)).report }),
+  /** A marked picture replaces the stored one. The unmarked original isn't kept. */
+  async editFeedback(body) {
+    const { paths } = await feedbackDb("get", body);
+    const { edit, replace, add } = checked(checkEdit(body, paths.length));
+    const puts = [
+      ...replace.map((x: Any) => ({ path: paths[x.index], bytes: reportPicture(x) })),
+      ...add.map((x: Any, i: number) => ({ path: `${body.id}/${paths.length + i + 1}.jpg`, bytes: reportPicture(x) })),
+    ];
+    await Promise.all(puts.map((x) => storeReportPicture(x.path, x.bytes)));
+    return withPictures(await feedbackDb("edit", body, { ...edit, paths: [...paths, ...puts.slice(replace.length).map((x) => x.path)] }));
+  },
+  async deleteFeedback(body) {
+    const { paths } = await feedbackDb("delete", body);
+    if (paths.length) await bucket(REPORTS).remove(paths);
+    return {};
+  },
+};
 
 function reply(body: unknown) {
   return new Response(JSON.stringify(body), { headers: { ...CORS, "Content-Type": "application/json" } });

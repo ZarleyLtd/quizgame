@@ -1,15 +1,17 @@
 // Registered by account.js, only for connected hosts and admins.
 var CACHE_PREFIX = 'quizgame-shell-';
-var CACHE = CACHE_PREFIX + 'v8';
+var CACHE = CACHE_PREFIX + 'v9';
 var SHELL = [
   './',
   './index.html',
   './play.html',
   './load.html',
   './admin.html',
+  './feedback.html',
   './manifest.json',
   './assets/css/phone.css',
   './assets/css/brief-message.css',
+  './assets/css/feedback-report.css',
   './assets/css/confirm-dialog.css',
   './assets/css/jp-logo.css',
   './assets/css/working-indicator.css',
@@ -19,6 +21,7 @@ var SHELL = [
   './assets/icons/jpLogo-animated.svg',
   './assets/icons/jpLogo-white-rotated-2000.png',
   './assets/js/config/app-config.js',
+  './assets/js/config/feedback-config.js',
   './assets/js/utils/dom.js',
   './assets/js/utils/api.js',
   './assets/js/utils/brief-message.js',
@@ -28,6 +31,7 @@ var SHELL = [
   './assets/js/utils/room-sync.js',
   './assets/js/components/account.js',
   './assets/js/components/brand.js',
+  './assets/js/components/feedback-report.js',
   './assets/js/components/invites.js',
   './assets/js/components/jp-logo.js',
   './assets/js/components/picture.js',
@@ -38,7 +42,9 @@ var SHELL = [
   './assets/js/pages/index-page.js',
   './assets/js/pages/play-page.js',
   './assets/js/pages/load-page.js',
-  './assets/js/pages/admin-page.js'
+  './assets/js/pages/admin-page.js',
+  './assets/js/pages/reports-page.js',
+  './assets/js/vendor/modern-screenshot.js'
 ];
 var FILES = SHELL.map(function (path) { return new URL(path, self.location.href).href; });
 

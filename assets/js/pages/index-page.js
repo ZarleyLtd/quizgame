@@ -50,6 +50,9 @@
       fold('People', 'Invite hosts, and your own account', [
         entry('Accounts', 'Invite hosts and admins, and reset passwords.', 'admin.html#accounts'),
         mine
+      ]),
+      fold('Feedback', 'Bugs and ideas sent with the report button', [
+        entry('Reports', 'See each report and what has been done about it. To send one, tap the round button at the bottom left of any page.', 'feedback.html')
       ])
     ] : [
       fold('Questions', 'Load your own', [entry('Load questions', 'Add your own questions from a spreadsheet.', 'load.html')]),

@@ -825,6 +825,11 @@
     return parts;
   }
 
+  /** Sent with a feedback report, because the address holds only the room. */
+  window.feedbackContext = function () {
+    return view ? { room: code, game: view.gameNo, mode: view.settings.mode, stage: view.stage, round: view.roundNo, host: view.me.isHost } : {};
+  };
+
   /* ---------- Start ---------- */
 
   document.addEventListener('click', function unlock() {
