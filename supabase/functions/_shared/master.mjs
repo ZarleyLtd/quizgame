@@ -2,11 +2,13 @@
  * QuizMaster mode: rounds of questions with typed answers, run and marked by a host who doesn't play. Pure functions
  * over the snapshot from quizgame.load_game, whose `sheet` is one round's questions and everyone's answers to them.
  * Stages: lobby → (quiz → check → answers → scores) × rounds → final.
- * game.quiz: { round, count, shown, at, fresh, short, skipped, checked: [round], scores: { round: { entrant: n } } }
- *   shown = questions asked so far, at = the one on the TV (0 = the round's title), fresh = it hasn't been on before.
+ * game.quiz: { round, count, shown, at, fresh, timeUp, short, skipped, checked: [round], scores: { round: { entrant: n } } }
+ *   shown = questions asked so far, at = the one on the TV (0 = the round's title), fresh = it hasn't been on before,
+ *   timeUp = the last question's timer has run out, and the quizmaster has yet to complete the round.
  * An entrant is a player's id, or in team play "t" and the team's number: a team shares one answer sheet.
  */
 import { answerKey, fillTeams, isTooClose } from './rules.mjs';
+import { hasKeyWords } from './keywords.mjs';
 import * as S from './stages.mjs';
 import { clipMs } from './submissions.mjs';
 
@@ -58,10 +60,11 @@ export function judge(row, text) {
   const real = [row.question.answer, ...(row.question.accepted || [])];
   if (Object.hasOwn(marks, key)) return { ok: marks[key], look: false };
   if (real.some((r) => markKey(r) === key)) return { ok: true, look: false };
-  return { ok: isTooClose(digits(text), { answer: digits(real[0]), accepted: real.slice(1).map(digits) }), look: true };
+  const close = isTooClose(digits(text), { answer: digits(real[0]), accepted: real.slice(1).map(digits) });
+  return { ok: close || real.some((r) => hasKeyWords(digits(text), digits(r))), look: true };
 }
 
-/** One question's answers for the quizmaster, with identical ones together. */
+/** One question's answers for the quizmaster, with identical ones together. Their order never depends on the marks, so that a tap moves nothing. */
 function marking(row, people) {
   const groups = new Map();
   const missing = [];
@@ -72,7 +75,7 @@ function marking(row, people) {
     if (!groups.has(key)) groups.set(key, { key, text, names: [], ...judge(row, text) });
     groups.get(key).names.push(e.name);
   }
-  const answers = [...groups.values()].sort((a, b) => b.look - a.look || b.ok - a.ok || b.names.length - a.names.length);
+  const answers = [...groups.values()];
   const look = answers.filter((a) => a.look).length;
   return { answers, missing, look, changed: look > 0 && !!row.result?.checked, checked: !!row.result?.checked };
 }
@@ -160,19 +163,37 @@ export function openRound(snap, round, questions, now) {
   };
 }
 
-/** Shows the next question on the TV, or an earlier one again. */
+/** Shows the next question on the TV and starts its timer, or shows an earlier one again, which pauses the timer. */
 export function showPatch(snap, to, now) {
   const { quiz } = snap.game;
   const row = snap.sheet[to - 1];
   if (snap.game.stage !== 'quiz' || !row || to > quiz.shown + 1 || to === quiz.at) return null;
   const fresh = to > quiz.shown;
+  const settings = S.settingsOf(snap);
+  const timer = fresh
+    ? S.timed(settings.quizSecs, now, S.timeline(settings, 'write', row.question.text, null, clipMs(row.picture_url)).start)
+    : snap.game.deadline ? S.pausePatch(snap, now).game : {};
   return {
     game: {
+      ...timer,
       stage_at: iso(now), round_id: row.id, round_no: quiz.round * 100 + to,
       quiz: { ...quiz, at: to, fresh, shown: Math.max(quiz.shown, to) },
     },
     ...(fresh ? { used: row.question_id } : {}),
   };
+}
+
+/** Has the timer run out? */
+export function isDue(snap, now) {
+  const { stage, paused, deadline } = snap.game;
+  return stage === 'quiz' && !paused && !!deadline && now >= Date.parse(deadline) + S.GRACE_MS;
+}
+
+/** Asks the next question. After the last one, only the quizmaster can complete the round, because that locks the answers. */
+export function timeUp(snap, now) {
+  const { quiz } = snap.game;
+  return quiz.shown < snap.sheet.length ? showPatch(snap, quiz.shown + 1, now)
+    : { game: { deadline: null, quiz: { ...quiz, timeUp: true } } };
 }
 
 /** Swaps a question that hasn't been shown for another. The old one isn't offered again in this game. */
@@ -248,7 +269,7 @@ function dress(view, snap, now) {
 
   view.quiz = {
     round: quiz.round, rounds: view.settings.rounds, category: quiz.category, count: quiz.count, shown: quiz.shown, at: quiz.at,
-    last: quiz.round >= view.settings.rounds,
+    last: quiz.round >= view.settings.rounds, timeUp: stage === 'quiz' && !!quiz.timeUp,
   };
   const row = snap.sheet[quiz.at - 1];
   if (!row || (stage !== 'quiz' && stage !== 'answers')) view.question = null;

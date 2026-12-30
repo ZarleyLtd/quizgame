@@ -15,8 +15,9 @@ export const DEFAULT_SETTINGS = {
   mode: 'bluff', // or 'quick': no writing, the wrong answers are the question's samples. Or 'master': see master.mjs
   teams: 0, // 0 = individual play, otherwise 2 to 6
   questions: 8,
-  rounds: 4, // these three are for QuizMaster mode
+  rounds: 4, // these four are for QuizMaster mode
   perRound: 5,
+  quizSecs: 60, // for each question. 0 = the quizmaster moves on by hand
   roundCategories: [], // one for each round. '' or missing = mixed, '*family' = the family's own questions
   truthPoints: 1000,
   foolPoints: 500,
@@ -39,7 +40,7 @@ export const DEFAULT_SETTINGS = {
 
 const CHOICES = { mode: ['bluff', 'quick', 'master'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
 /** Settings that don't affect scoring, so the host can change them during a game. Rounds already asked keep their category. */
-const ANYTIME_KEYS = ['title', 'writeSecs', 'voteSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
+const ANYTIME_KEYS = ['title', 'writeSecs', 'voteSecs', 'quizSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
@@ -61,6 +62,7 @@ const LIMITS = {
   foolPoints: [0, 1000],
   writeSecs: [0, 180],
   voteSecs: [0, 180],
+  quizSecs: [0, 180],
   shown: [0, 8],
 };
 
@@ -136,7 +138,8 @@ function distance(a, b, limit) {
   return row[b.length];
 }
 
-function similar(a, b) {
+/** The same words, allowing for spelling mistakes. */
+export function similar(a, b) {
   const x = core(a);
   const y = core(b);
   if (x === y) return true;

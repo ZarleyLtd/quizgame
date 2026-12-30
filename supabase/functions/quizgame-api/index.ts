@@ -64,13 +64,14 @@ async function change(snap: Any, work: (s: Any) => Any): Promise<Any> {
   throw new UserError("The game is busy. Please try again");
 }
 
-/** Ends the write or vote stage if everyone has finished or time is up. Any screen's request can do this. */
+/** Ends the write or vote stage if everyone has finished or time is up, or asks QuizMaster mode's next question. Any screen's request can do this. */
 function settle(snap: Any) {
-  if (!isDue(snap, Date.now())) return snap;
-  return change(snap, (s) => isDue(s, Date.now()) ? closeStage(s) : null);
+  const due = (s: Any) => isDue(s, Date.now()) || Master.isDue(s, Date.now());
+  return due(snap) ? change(snap, (s) => due(s) ? closeStage(s) : null) : snap;
 }
 
 function closeStage(s: Any) {
+  if (s.game.stage === "quiz") return Master.timeUp(s, Date.now());
   return s.game.stage === "write" ? closeWriting(s, Date.now()) : closeVoting(s, Date.now());
 }
 
@@ -217,6 +218,8 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
   settings(s, b) {
     const settings = mergeSettings(s.game.settings, b.settings, s.game.stage !== "lobby");
     const patch: Any = { game: { settings } };
+    // Switching the timer off stops the one that is running. Other changes start with the next question.
+    if (s.game.stage === "quiz" && !settings.quizSecs) Object.assign(patch.game, { deadline: null, paused: false, left_ms: null });
     if (settings.teams && settings.teams !== s.game.settings.teams) patch.players = shuffleTeams(playing(s, settings), settings.teams);
     return patch;
   },
@@ -263,7 +266,8 @@ const HOST: Record<string, (s: Any, b: Any) => Any> = {
     return ["write", "vote"].includes(s.game.stage) && s.game.round_no === b.roundNo ? nextQuestion(s) : null;
   },
   pause(s) {
-    return ["write", "vote"].includes(s.game.stage) && !s.game.paused ? pausePatch(s, Date.now()) : null;
+    const timed = ["write", "vote"].includes(s.game.stage) || (s.game.stage === "quiz" && s.game.deadline);
+    return timed && !s.game.paused ? pausePatch(s, Date.now()) : null;
   },
   resume(s) {
     return s.game.paused ? resumePatch(s, Date.now()) : null;

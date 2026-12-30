@@ -92,3 +92,29 @@ test('settings for rounds', () => {
   assert.deepEqual([s.mode, s.rounds, s.perRound, s.roundCategories], ['master', 6, 5, ['Test', '']]);
   assert.deepEqual(R.mergeSettings(s, { rounds: 2, roundCategories: ['X'] }, true).rounds, 6, 'fixed once started');
 });
+
+test('marking an answer never moves it', () => {
+  const sheet = (result) => [row(1, 'Teapot', { a: 'kettle', b: 'teapot', c: 'mug' }, result)];
+  const order = (result) => M.masterSheet(snap('quiz', sheet(result)))[0].answers.map((a) => a.key);
+  assert.deepEqual(order(null), ['KETTLE', 'TEAPOT', 'MUG']);
+  assert.deepEqual(order({ marks: { MUG: true, KETTLE: false }, checked: true }), order(null));
+});
+
+test('the timer asks the next question, and pauses', () => {
+  const sheet = [row(1, 'Teapot'), row(2, 'Mug')];
+  const settings = { quizSecs: 30, teleprinter: false };
+  const at = (game, quiz) => { const s = snap('quiz', sheet, quiz, settings); Object.assign(s.game, game); return s; };
+  const first = M.showPatch(at({}, { shown: 0, at: 0 }), 1, now).game;
+  assert.equal(Date.parse(first.deadline), now + 30000);
+  const s = at(first, first.quiz);
+  assert.equal(M.isDue(s, now + 31000), false, 'leaves time for the last answers to arrive');
+  assert.equal(M.isDue(s, now + 31600), true);
+  assert.equal(M.isDue(at({ ...first, paused: true, deadline: null, left_ms: 9000 }, first.quiz), now + 99000), false);
+  const second = M.timeUp(s, now + 31600).game;
+  assert.deepEqual([second.quiz.at, second.quiz.fresh, Date.parse(second.deadline)], [2, true, now + 61600]);
+  const back = M.showPatch(at(second, second.quiz), 1, now + 41600).game;
+  assert.deepEqual([back.paused, back.left_ms, back.deadline, back.quiz.at], [true, 20000, null, 1], 'an earlier question pauses it');
+  const last = M.timeUp(at(second, second.quiz), now + 99999);
+  assert.deepEqual([last.game.deadline, last.game.quiz.timeUp, last.game.stage], [null, true, undefined], 'the round stays open');
+  assert.equal(M.showPatch(snap('quiz', sheet, { shown: 0, at: 0 }, { quizSecs: 0 }), 1, now).game.deadline, null, 'no timer');
+});

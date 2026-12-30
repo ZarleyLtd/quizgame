@@ -80,9 +80,10 @@ A pub quiz. The host is the **quizmaster**, who asks the questions and marks the
 
 - **Settings:** 1 to 10 rounds of 1 to 15 questions, and a category for each round (or Mixed, or the family's own questions). Usually 4 rounds of 5. The category of a later round can be changed between rounds.
 - **Teams** share one answer sheet. Anyone in the team can fill it in, and everyone in it sees the changes and who made them. Without teams, each player has a sheet.
-- **Points:** one for each right answer. There are no time limits, doubled questions or scaling for short-handed teams.
+- **Points:** one for each right answer. There are no doubled questions or scaling for short-handed teams.
+- **Timer:** the quizmaster shows each round's first question. After that, the next one follows when the time for each question is up (usually 60 seconds, or no limit). The quizmaster can pause it or move on early, and showing an earlier question again pauses it. Answers stay open until the round is completed, which the timer never does. No music plays, because the quizmaster may be talking.
 
-Each round goes through these stages, all moved on by the quizmaster:
+Each round goes through these stages, moved on by the quizmaster:
 
 | Stage | TV | Players | Quizmaster |
 |---|---|---|---|
@@ -91,7 +92,7 @@ Each round goes through these stages, all moved on by the quizmaster:
 | Answers | Each question, then its answer and who got it right | Each answer as the TV shows it | Next answer |
 | Scores | The scoreboard | The whole round, marked | Start the next round. Earlier marks can still be changed, which changes the scores |
 
-- **Marking:** the app marks each answer, allowing for spelling mistakes, and shows it green or red. A tap changes the mark. The same answer always gets the same mark, whoever gives it, so the quizmaster marks it once.
+- **Marking:** the app marks each answer and shows it green or red. It allows for spelling mistakes, extra words around the real answer, and a key word on its own such as a surname. A tap changes the mark, and never moves the answer in the list. The same answer always gets the same mark, whoever gives it, so the quizmaster marks it once.
 - **What needs checking:** an answer that nobody has marked yet is labelled. That includes a changed answer to a question already checked. Changing to the real answer, or to one already marked, needs nothing from the quizmaster.
 - **An answer that arrives as the quizmaster taps** is never accepted unseen. Only answers that were on the phone at that moment count as checked.
 - **Completing a round** locks its answers for good, and leaves out any questions not yet shown.

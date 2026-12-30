@@ -139,7 +139,7 @@
   function choices() {
     var s = view.settings;
     if (!host()) return facts([GAMES.bluff, GAMES.quick, GAMES.master]);
-    var length = isMaster() ? [Dom.plural(s.rounds, 'round'), Dom.plural(s.perRound, 'question') + ' in each']
+    var length = isMaster() ? [Dom.plural(s.rounds, 'round') + ' of ' + Dom.plural(s.perRound, 'question'), 'Time to answer: ' + seconds(s.quizSecs)]
       : [Dom.plural(s.questions, 'question'), isQuick() ? 'Time to answer: ' + seconds(s.voteSecs) : 'Time to write: ' + seconds(s.writeSecs)];
     return [facts([GAMES[s.mode], length, s.teams ? [s.teams + ' teams', isMaster() ? 'One answer sheet each' : 'Choose yours on your phone'] : ['No teams', 'Everyone for themselves']]),
       el('p', 'subjects', subjects())];
@@ -251,7 +251,7 @@
     }
     var done = view.progress.done;
     var side = picture();
-    var middle = el('div', 'middle', question('question'), el('p', 'lead' + (at.step === 'ask' ? ' unseen' : ''), 'Type your answer on your phone'));
+    var middle = el('div', 'middle', question('question'), el('p', 'lead' + (at.step === 'ask' ? ' unseen' : ''), view.quiz.timeUp ? 'That was the last question. Finish your answers!' : 'Type your answer on your phone'));
     return [header(true), side ? el('div', 'split asking', el('div', 'main', middle), side) : middle,
       answered(view.entrants, done)];
   }

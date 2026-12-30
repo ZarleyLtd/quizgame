@@ -193,10 +193,28 @@
         el('span', 'score', view.stage === 'lobby' ? 'Room ' + code : view.me.out ? 'Quizmaster' : number(score))];
     });
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
+    if (view.stage === 'quiz') section('clock', [view.me.isHost, view.paused, !!view.deadline], quizClock);
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
+    section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.quizSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
+  }
+
+  /** The time left for a QuizMaster question. The quizmaster's stays in view, with a button to pause it. */
+  function quizClock() {
+    var timed = view.paused || view.deadline;
+    return [el('p', 'clock'), view.me.isHost && timed ? button(view.paused ? 'Carry on' : 'Pause', view.paused ? '' : 'quiet', function (b) {
+      act(b, view.paused ? 'resume' : 'pause');
+    }) : null];
+  }
+
+  /** For the quizmaster, what the time left leads to. */
+  function countdown(left) {
+    if (view.paused) return 'Paused';
+    if (left === null) return '';
+    if (sync.now() < view.startAt) return view.me.isHost ? 'The TV is asking the question' : '';
+    if (!view.me.isHost) return left + ' s';
+    return view.quiz.shown < view.quiz.count ? 'Next question in ' + left + ' s' : left + ' s left for the last question';
   }
 
   function tick() {
@@ -204,8 +222,9 @@
     if (!view || !part) return;
     var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
     var early = !view.paused && sync.now() < view.startAt;
-    part.node.firstChild.textContent = view.paused ? 'Paused' : early ? '' : left === null ? '' : left + ' s';
-    part.node.className = 'clock' + (left !== null && left <= 10 && !early ? ' hurry' : '');
+    if (view.stage === 'quiz') part.node.firstChild.textContent = countdown(left);
+    else part.node.firstChild.textContent = view.paused ? 'Paused' : early ? '' : left === null ? '' : left + ' s';
+    part.node.className = 'clock' + (part.node.children.length > 1 ? ' master' : '') + (left !== null && left <= 10 && !early ? ' hurry' : '');
     // Send a half-finished answer rather than lose it.
     if (view.stage === 'write' && left === 0 && !view.me.answer && !sittingOut() && draft.trim() && !tick.sent) {
       tick.sent = true;
@@ -414,6 +433,8 @@
       choice('voteSecs', isQuick() ? 'Time to answer' : 'Time to vote', SECS([20, 30, 45, 60, 0]))];
   }
 
+  function quizTime() { return choice('quizSecs', 'Time for each question', SECS([20, 30, 45, 60, 90, 120, 0])); }
+
   function categories() {
     var picked = view.settings.categories;
     return el('fieldset', '', el('legend', '', 'Question categories'), view.categories.map(function (c) {
@@ -505,6 +526,8 @@
       view.settings.teams ? el('p', 'hint', 'Each team shares one answer sheet, and anyone in the team can fill it in.') : null,
       choice('rounds', 'Rounds', range(1, 10)),
       choice('perRound', 'Questions in each round', range(1, 15)),
+      quizTime(),
+      el('p', 'hint', view.settings.quizSecs ? 'The next question follows when time is up. You can pause at any time.' : 'You move on to each question yourself.'),
       el('h2', '', 'What each round is about'), rounds,
       more];
   }
@@ -513,7 +536,7 @@
 
   // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
   var DEFAULTS = {
-    title: '', mode: 'bluff', teams: 0, questions: 8, rounds: 4, perRound: 5, roundCategories: [], truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
+    title: '', mode: 'bluff', teams: 0, questions: 8, rounds: 4, perRound: 5, quizSecs: 60, roundCategories: [], truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
     writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
     source: 'library', reports: true, sound: true, music: true, phrases: false, teleprinter: true, read: 'off'
   };
@@ -672,6 +695,19 @@
     return api('quizAnswer', { id: id, text: text }).then(function (next) { sync.accept(next); });
   }
 
+  /** If the quizmaster has scrolled down to some answers, they stay where they are when a question arrives above them. */
+  function keepPlace() {
+    var node = sections.panel && sections.panel.node;
+    var boxes = node && node.getBoundingClientRect().top < 0 ? [].slice.call(node.querySelectorAll('.question-box')) : [];
+    var first = boxes.filter(function (b) { return b.getBoundingClientRect().bottom > 80; })[0];
+    var top = first && first.getBoundingClientRect().top;
+    return function () {
+      if (!first || document.body.contains(first)) return;
+      var now = node.querySelector('.question-box[data-id="' + first.dataset.id + '"]');
+      if (now) window.scrollBy(0, now.getBoundingClientRect().top - top);
+    };
+  }
+
   /** The quizmaster's panel, or a player's answer sheet. */
   function quiz() {
     if (view.me.isHost) {
@@ -680,7 +716,9 @@
           view: function () { return view; }, act: act, api: api, ask: ask, redraw: draw
         });
       }
-      return section('panel', panel.looks().concat([view.settings.roundCategories, view.categories]), function () { return panel.draw(roundCategory); });
+      var hold = keepPlace();
+      section('panel', panel.looks().concat([view.settings.roundCategories, view.categories]), function () { return panel.draw(roundCategory); });
+      return hold();
     }
     if (view.me.out) return section('panel', 0, function () { return el('p', 'watch', 'Connect again to carry on as quizmaster'); });
     if (view.stage !== 'quiz') {
@@ -775,7 +813,7 @@
       }));
       items.push(el('div', '', timings()));
     }
-    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', comforts(), isMaster() ? null : reportsToggle()));
+    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', isMaster() ? quizTime() : null, comforts(), isMaster() ? null : reportsToggle()));
     if (stage !== 'lobby' && stage !== 'final' && view.family && view.family.setters.length && !view.me.out) {
       items.push(el('div', '', setterChoice('Your family questions')));
     }

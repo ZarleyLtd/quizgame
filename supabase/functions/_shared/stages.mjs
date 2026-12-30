@@ -90,7 +90,7 @@ function speech(snap) {
   };
 }
 
-function timed(secs, now, lead = 0) {
+export function timed(secs, now, lead = 0) {
   return { deadline: secs ? iso(now + lead + secs * 1000) : null, paused: false, left_ms: null };
 }
 

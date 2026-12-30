@@ -10,6 +10,7 @@
 
   function create(game) {
     var opened = {};     // questions the quizmaster has opened or closed, by id
+    var unfolded = {};   // questions that were open when the checking began, which stay open as they are marked
     var past = null;     // an earlier round being looked at: { round, marking }
 
     function quiz() { return game.view().quiz; }
@@ -42,6 +43,7 @@
 
     function answer(q, a, round) {
       var b = button('', 'mark ' + (a.ok ? 'right' : 'wrong') + (a.look ? ' look' : ''), function () {
+        opened[q.id] = true; // it doesn't fold up when the next question comes
         act(b, 'quizMark', { round: round, id: q.id, key: a.key, ok: !a.ok }).then(function (next) {
           if (next && past && past.round === round) review(round);
         });
@@ -67,6 +69,7 @@
         q.missing.length ? el('p', 'hint', 'No answer: ' + q.missing.join(', ')) : null,
         q.look && round === quiz().round ? button('These marks are right', 'quiet', function (b) { act(b, 'quizSeen', seen([q])); }) : null,
         current && q.no !== quiz().at ? button('Show it on the TV again', 'link', function (b) { act(b, 'quizShow', { to: q.no }); }) : null);
+      box.dataset.id = q.id;
       box.open = opened[q.id] === undefined ? open : opened[q.id];
       // Only a tap counts, not the browser reporting how the box was drawn.
       box.querySelector('summary').onclick = function () { opened[q.id] = !box.open; };
@@ -115,9 +118,12 @@
       var now = list[quiz().at - 1];
       var next = list[quiz().shown];
       var left = quiz().count - quiz().shown;
+      var secs = v.settings.quizSecs;
       return [title(),
         quiz().short && !quiz().shown ? el('p', 'flag', 'There are only ' + Dom.plural(quiz().count, 'unused question') + ' for this round.') : null,
-        el('p', 'hint', now ? 'Question ' + now.no + ' of ' + quiz().count + ' is on the TV.' : 'The TV is showing the name of the round.'),
+        el('p', 'hint', now ? 'Question ' + now.no + ' of ' + quiz().count + ' is on the TV.' :
+          'The TV is showing the name of the round.' + (secs ? ' Once you show question 1, the others follow by themselves. You can pause at any time.' : '')),
+        quiz().timeUp ? el('p', 'flag', 'Time is up, and that was the last question. Answers can still be changed until you complete the round.') : null,
         next ? el('div', 'secret', el('p', 'hint', 'Next, question ' + next.no), about(next),
           button('Swap it for another', 'link', function (b) { act(b, 'quizSwap', { id: next.id }); })) : null,
         next ? button('Show question ' + next.no, 'big', function (b) { act(b, 'quizShow', { to: next.no }); }) : complete('big', 0),
@@ -132,7 +138,10 @@
       return [title(),
         el('p', '', 'The answers are locked. ', look ? Dom.plural(look, 'answer') + ' for you to check.' : 'You have checked them all.'),
         el('p', 'hint', 'Green is right, red is wrong. Tap an answer to change it, for everyone who gave it.'),
-        v.marking.map(function (q) { return question(q, q.look > 0, quiz().round); }),
+        v.marking.map(function (q) {
+          if (unfolded[q.id] === undefined || q.look) unfolded[q.id] = q.look > 0;
+          return question(q, unfolded[q.id], quiz().round);
+        }),
         el('h2', '', 'Scores for this round'),
         el('ol', 'tally', v.tally.map(function (t) { return el('li', '', el('span', '', t.name), el('strong', '', t.score)); })),
         button('Round checked: show the answers', 'big', function (b) { act(b, 'quizChecked', seen(v.marking)); })];
