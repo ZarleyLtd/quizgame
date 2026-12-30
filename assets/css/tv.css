@@ -109,6 +109,9 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 #screen h2 { margin-bottom: 1.6rem; }
 .lead { margin: 0.6rem 0; font-size: 2.6rem; }
 .foot { margin: 0.4rem 0 0; font-size: 1.8rem; }
+.games { display: flex; margin-top: 0.8rem; }
+.games p { margin: 0 4rem 0 0; color: #cbbbe0; font-size: 1.7rem; line-height: 1.3; }
+.games strong { display: block; color: #ffd23f; font-size: 2rem; }
 .stage-lobby .columns { flex: 1; }
 .dim { color: #cbbbe0; }
 .middle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; text-align: center; }

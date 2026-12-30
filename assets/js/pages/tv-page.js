@@ -101,17 +101,12 @@
 
   /* ---------- Stages ---------- */
 
-  function rules() {
-    var s = view.settings;
-    if (isMaster()) {
-      return ['QuizMaster', Dom.plural(s.rounds, 'round') + ' of ' + Dom.plural(s.perRound, 'question'), s.teams ? s.teams + ' teams' : 'everyone for themselves', '1 point for each right answer'].join('  ·  ');
-    }
-    var parts = [isQuick() ? 'Quick quiz' : 'Bluff', Dom.plural(s.questions, 'question')];
-    if (view.family && s.source === 'family') parts.push(view.family.name + ' questions');
-    parts.push(s.teams ? s.teams + ' teams' : 'everyone for themselves');
-    parts.push(number(s.truthPoints) + (isQuick() ? ' for a correct answer' : ' for the truth'));
-    if (!isQuick()) parts.push((s.scaleFooling && view.players.length > 8 ? 'up to ' : '') + number(s.foolPoints) + ' for each person you fool');
-    return parts.join('  ·  ');
+  /** The ways to play. The lobby shows them all, because the host may not have chosen yet. */
+  var GAMES = [['Bluff', 'Make up answers and fool each other'], ['Quick quiz', 'Choose the right answer'],
+    ['QuizMaster', 'A pub quiz, with a host in charge']];
+
+  function games() {
+    return el('div', 'games', GAMES.map(function (g) { return el('p', '', el('strong', '', g[0]), g[1]); }));
   }
 
   /** Whether the question is still being asked, or everything for this stage is on screen. */
@@ -157,7 +152,7 @@
           members.map(function (p) { return el('p', '', p.name); })));
       }
     } else {
-      people = el('div', 'chips', byJoin.map(function (p) { return chip(p); }));
+      people = el('div', 'chips' + (byJoin.length > 14 ? ' small' : ''), byJoin.map(function (p) { return chip(p); }));
     }
     var leader = host();
     return [
@@ -171,7 +166,7 @@
           el('div', 'brand-space'), // the heading sits here, outside the parts that are redrawn
           el('p', 'lead', view.players.length ? Dom.plural(view.players.length, 'player') + ' in' : 'Waiting for the first player'),
           people)),
-      el('p', 'foot', rules()),
+      view.players.length > 25 ? null : games(), // a crowd's names need the room
       el('p', 'foot dim', voiceProblem || (leader ? leader.name + (isMaster() ? ' is the quizmaster' : ' starts the game') : 'Waiting for someone with a host account to run the game'))
     ];
   }

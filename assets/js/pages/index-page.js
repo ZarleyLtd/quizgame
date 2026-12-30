@@ -35,7 +35,7 @@
     var admin = me.role === 'admin';
     var mine = entry('Your account', 'Change your password, or sign out.', function () { Account.menu(); });
     document.getElementById('welcome').textContent = 'Welcome, ' + me.nickname;
-    document.getElementById('address').textContent = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
+    document.getElementById('address').textContent = (location.host + location.pathname).replace(/[^\/]*$/, '') + 'tv';
     Dom.add(Dom.clear(document.getElementById('options')), admin ? [
       fold('Questions', 'Add, change, load and back up', [
         entry('Questions', 'See, add, change and delete questions, and check reported ones.', 'admin.html#questions'),
