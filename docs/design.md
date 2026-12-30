@@ -178,6 +178,21 @@ Each question has:
 - An admin can switch a question off, or delete it for good unless it is being played at that moment.
 - Players can flag a question as wrong or poor. Flagged questions are left out of games until someone reviews them on the admin page.
 
+### Which question comes next
+
+Within the chosen categories, a game takes the question least familiar to the people in it:
+
+1. Never used.
+2. Used, but not by anyone here or by a contact of theirs.
+3. Used by a contact of someone here.
+4. Used by someone here, starting with the one they had longest ago.
+
+- **Contacts** are accounts that have played in the same game. Only direct contacts count, not contacts of contacts.
+- **Only accounts can be recognised.** Someone who plays without connecting leaves no record, but the host's own history usually covers the same group.
+- **A quizmaster** isn't playing, so questions they have had don't count as 4. They count as 3, because the people who played with them then may be here now. A quizmaster has seen the answers, so when they later play in another game, those questions do count as 4.
+- Playing counts from when the question is shown. Someone who joins late, or connects part-way through, is credited with what they saw.
+- A room never repeats a question. A family's own unplayed questions still come before all of these, and library questions that family has had count as 4.
+
 ### Loading from a spreadsheet
 
 - Hosts and admins can load up to 500 questions at a time from a CSV or tab-separated file, or by pasting rows from a sheet. Each row is the question, the real answer, then up to 10 optional fake answers.
@@ -298,8 +313,10 @@ Hosts and admins can install the app on their home screen. `sw.js` is registered
 | `sheet_answers` | Answers in QuizMaster mode, one for each question from each player or team |
 | `accounts`, `account_sessions` | Host and admin accounts, with hashed passwords, and where they are connected |
 | `account_codes` | One-time invites and reset codes (hashed) |
+| `question_accounts`, `question_families` | Which questions each account and each family has had, and when |
+| `contacts` | Which accounts have played in the same game |
 
-Questions already played are worked out from `rounds`, so there is no separate history table. Rooms that never start a game are deleted after a day.
+**Old games:** a room that never starts a game is deleted after a day without use, and any other after 30 days, with its players' names, answers and scores. This happens when someone opens a new room. The last two rows above outlive the games. Triggers on `games` and `players` fill them in.
 
 ### Keeping screens in step
 
