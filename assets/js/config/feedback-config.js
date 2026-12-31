@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1';
+  var VERSION = '2';
   var loaded = false;
 
   /** Keep in step with quizgame.may_report() in the database, which refuses anyone else. */
@@ -28,7 +28,7 @@
     },
     ui: {
       card: 'sheet fb-card', head: 'fb-head', title: 'fb-title', aside: 'fb-aside', body: 'fb-body', hint: 'hint', error: 'flag', actions: 'fb-actions',
-      field: 'fb-field', label: 'fb-label', input: 'fb-input', button: 'fb-btn', primary: 'fb-send', quiet: 'quiet', small: 'fb-small'
+      field: 'fb-field', label: 'fb-label', input: 'fb-input', button: 'fb-btn', primary: 'fb-send', quiet: 'quiet', small: 'fb-small', pen: 'quiet fb-pen'
     }
   };
 

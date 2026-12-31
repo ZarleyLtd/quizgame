@@ -230,7 +230,6 @@ p.place { font-size: 1.5rem; font-weight: 700; }
 .feedback-dialog button, .feedback-mark button { width: auto; margin: 0; }
 .feedback-dialog input[type=radio], .fb-kind input { width: auto; margin: 0; }
 .feedback-dialog label, .fb-kind label { margin-top: 0; }
-.feedback-dialog__pen { box-sizing: content-box; }
 .fb-small { padding: 0.5rem 0.9rem; font-size: 1rem; }
 .fb-small.fb-btn { border-color: var(--line); background: none; color: var(--text); font-weight: 400; }
 .fb-actions { display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem; }
@@ -238,11 +237,13 @@ p.place { font-size: 1.5rem; font-weight: 700; }
 .fb-kind label { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; border: 1px solid var(--line); border-radius: 2rem; cursor: pointer; }
 .fb-kind input { accent-color: var(--gold); }
 .fb-pictures { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.75rem 0; }
-.fb-pictures figure { margin: 0; }
+.fb-pictures figure { display: flex; align-items: flex-start; gap: 0.5rem; max-width: 100%; margin: 0; }
+.fb-pictures figure > a { min-width: 0; }
 .fb-pictures img { display: block; max-width: 100%; max-height: 14rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 .fb-pictures .changed img { outline: 2px solid var(--gold); }
-.fb-pictures .tools { margin: 0.4rem 0 0; }
-.fb-pictures .tools button { padding: 0.3rem 0.7rem; }
+/* The pens, on the right of a picture: the same in a new report and in one already sent */
+.fb-pictures .tools { flex: none; flex-direction: column; margin: 0; }
+.fb-pictures .tools button, .feedback-dialog__pens button { width: 100%; padding: 0.3rem 0.7rem; font-size: 1rem; }
 .fb-pen::before { content: "\270E"; margin-right: 0.3rem; color: var(--pen); }
 .fb-facts { font-size: 0.9rem; }
 .fb-facts dt { margin-top: 0.4rem; color: var(--soft); }
