@@ -20,8 +20,8 @@ test('close answers are caught, different ones are not', () => {
   assert.ok(!R.isTooClose('cat', { answer: 'bat' }));
 });
 
-test('up to 8 players: every answer is shown; 9 or more: six', () => {
-  for (const [n, want] of [[3, 3], [8, 8], [9, 6], [24, 6]]) {
+test('up to 11 players: every answer is shown; 12 or more: eleven', () => {
+  for (const [n, want] of [[3, 3], [8, 8], [11, 11], [12, 11], [24, 11]]) {
     const p = people(n);
     const a = p.map((x, i) => ({ player_id: x.id, text: 'LIE ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i].repeat(4) }));
     assert.equal(R.chooseShown(a, p, settings()).length, want);
@@ -29,21 +29,33 @@ test('up to 8 players: every answer is shown; 9 or more: six', () => {
 });
 
 test('teams get equal numbers shown', () => {
-  for (const [teams, per] of [[2, 3], [3, 2], [4, 1], [6, 1]]) {
-    const p = people(24, (i) => (i % teams) + 1);
+  for (const [teams, per] of [[2, 5], [3, 3], [4, 2], [5, 2], [6, 1]]) {
+    const p = people(30, (i) => (i % teams) + 1);
     const shown = R.chooseShown(p.map((x) => ({ player_id: x.id, text: 'L' + x.id })), p, settings({ teams }));
     for (let t = 1; t <= teams; t++) assert.equal(shown.filter((s) => p.find((x) => x.id === s.authors[0]).team === t).length, per);
   }
 });
 
-test('turns rotate evenly: 24 players, 8 questions, two each', () => {
-  const p = people(24);
+test('the host chooses how many are shown, never more than fit with the truth', () => {
+  assert.equal(R.mergeSettings({}, { shown: 11 }).shown, 11);
+  assert.equal(R.mergeSettings({}, { shown: 12 }).shown, 0);
+  for (let shown = 3; shown <= 11; shown++) {
+    assert.equal(R.quota(settings({ shown })).total, shown);
+    for (let teams = 2; teams <= 6; teams++) {
+      const { perTeam } = R.quota(settings({ shown, teams }));
+      assert.ok(perTeam >= 1 && perTeam * teams <= 11, shown + ' shown, ' + teams + ' teams');
+    }
+  }
+});
+
+test('turns rotate evenly: 22 players, 8 questions, four each', () => {
+  const p = people(22);
   for (let q = 0; q < 8; q++) {
     for (const s of R.chooseShown(p.map((x) => ({ player_id: x.id, text: 'L' + x.id })), p, settings()))
       p.find((x) => x.id === s.authors[0]).shown++;
   }
-  assert.ok(p.every((x) => x.shown === 2));
-  assert.deepEqual(R.evenQuestionCounts(settings(), p), [4, 8, 12, 16, 20]);
+  assert.ok(p.every((x) => x.shown === 4));
+  assert.deepEqual(R.evenQuestionCounts(settings(), p), [4, 6, 8, 10, 12, 14, 16, 18, 20]);
   assert.deepEqual(R.evenQuestionCounts(settings(), people(5)), []);
 });
 

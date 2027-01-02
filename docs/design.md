@@ -37,7 +37,7 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 | Final question counts double | On | On or off |
 | Time to write | 60 seconds | 30, 45, 60, 90 or no limit |
 | Time to vote | 30 seconds | 20, 30, 45, 60 or no limit |
-| Wrong answers shown | Automatic (section 2) | Automatic, or 3 to 8 in total |
+| Wrong answers shown | Automatic (section 2) | Automatic, or 3 to 11 in total |
 | Scale up short-handed teams | On | On or off |
 | Points for fooling a teammate | Off | On or off |
 | Players can report a problem with a question | On | On or off |
@@ -107,16 +107,19 @@ Each round goes through these stages, moved on by the quizmaster:
 
 | Game | Wrong answers shown per question |
 |---|---|
-| Individual, up to 8 players | Everyone's |
-| Individual, 9 or more players | 6 |
-| 2 teams | 3 from each team |
-| 3 teams | 2 from each team |
-| 4 to 6 teams | 1 from each team |
+| Individual, up to 11 players | Everyone's |
+| Individual, 12 or more players | 11 |
+| 2 teams | 5 from each team |
+| 3 teams | 3 from each team |
+| 4 or 5 teams | 2 from each team |
+| 6 teams | 1 from each team |
+
+With the truth, that makes at most 12 answers on the TV.
 
 - **Choosing fairly:** the game picks the players whose answers have been shown least often so far, and picks at random between equals. In team play it does this within each team.
 - **No answer in time:** the next player in line is used instead.
 - **Keeping people trying:** nobody knows whose answers will be shown until voting starts. A phone whose answer wasn't chosen then says so.
-- **Even turns:** the host sees which numbers of questions work out evenly. For example, with 24 individual players and 8 questions, everyone is shown twice.
+- **Even turns:** the host sees which numbers of questions work out evenly. For example, with 22 individual players and 8 questions, everyone is shown four times.
 
 ### Rules for answers
 
@@ -151,7 +154,7 @@ The host chooses one before the game starts. In both, **every player uses their 
 
   **team score = truth points × (size of largest team ÷ size of this team) + fooling points**
 
-- **Fooling points are not scaled.** Every team has the same number of wrong answers shown, whatever its size, so a small team has no disadvantage there.
+- **Fooling points are not scaled.** Every team has the same number of wrong answers shown, so a small team has no disadvantage there, unless it has fewer players than its share of the answers.
 
 | Team | Players | Truth points | Multiplier | Fooling points | Team score |
 |---|---|---|---|---|---|
@@ -232,7 +235,7 @@ Within the chosen categories, a game takes the question least familiar to the pe
 - A person's questions belong to the phone they used. If they lose access, the owner can let them back in from the admin page.
 - Unplayed family questions come first, sharing turns between the people who set them. The library fills in after that.
 - When a family code is entered, players who sent in questions pick their name from a list, unless they are using the same phone, which is recognised. This tells the game which questions are theirs.
-- **Setters sit out their own questions.** They don't write or vote, but they score when their sample wrong answers fool people. At least one of those answers is always shown when the setter is playing, and normally two. (The exception is a host who sets 7 or 8 answers to be shown in a team game.)
+- **Setters sit out their own questions.** They don't write or vote, but they score when their sample wrong answers fool people. At least one of those answers is always shown when the setter is playing, and normally two.
 - **Limit:** nobody playing sits out more than a quarter of the questions (at least one). Their other questions wait for another game, and are used beyond the limit only if there is nothing else left to ask.
 - **Teams:** a question that someone sits out doesn't count as one of their turns, so their team isn't penalised.
 

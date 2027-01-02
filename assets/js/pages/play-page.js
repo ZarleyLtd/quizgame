@@ -499,7 +499,7 @@
       bluff && toggle('scaleFooling', 'Fewer fooling points in large groups'),
       toggle('doubleFinal', 'Final question counts double'),
       timings(),
-      bluff && choice('shown', 'Fake answers shown', [[0, 'Automatic']].concat(range(3, 8))),
+      bluff && choice('shown', 'Fake answers shown', [[0, 'Automatic']].concat(range(3, 11))),
       toggle('scaleTeams', 'Scale up short-handed teams'),
       bluff && toggle('foolTeammates', 'Points for fooling a teammate'),
       comforts(),

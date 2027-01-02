@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
   doubleFinal: true,
   writeSecs: 60, // 0 = no limit
   voteSecs: 30,
-  shown: 0, // 0 = automatic, otherwise 3 to 8 in total
+  shown: 0, // 0 = automatic, otherwise 3 to 11 in total
   scaleTeams: true,
   foolTeammates: false,
   categories: [], // empty = all
@@ -46,9 +46,9 @@ export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
 const MAX_TITLE_LENGTH = 30;
 const MIN_OPTIONS = 5;
-const MAX_OPTIONS = 9; // what fits on the TV
+const MAX_OPTIONS = 12; // what fits on the TV
+const MAX_LIES = MAX_OPTIONS - 1; // the truth takes one place
 const SETTER_SAMPLES = 2;
-const ALL_SHOWN_UP_TO = 8;
 const FULL_VALUE_UP_TO = 7; // people you could fool before each is worth less
 
 /* ---------- Settings ---------- */
@@ -63,7 +63,7 @@ const LIMITS = {
   writeSecs: [0, 180],
   voteSecs: [0, 180],
   quizSecs: [0, 180],
-  shown: [0, 8],
+  shown: [0, MAX_LIES],
 };
 
 /** Merges a change into the current settings, ignoring anything unknown or out of range. */
@@ -171,19 +171,18 @@ export function shuffle(list, rng = Math.random) {
 }
 
 /** How many wrong answers to show: { total } in individual play, { perTeam } in team play. */
-export function quota(settings, playerCount) {
-  if (settings.teams) {
-    if (settings.shown) return { perTeam: Math.max(1, Math.round(settings.shown / settings.teams)) };
-    return { perTeam: settings.teams === 2 ? 3 : settings.teams === 3 ? 2 : 1 };
-  }
-  if (playerCount <= ALL_SHOWN_UP_TO && !settings.shown) return { total: ALL_SHOWN_UP_TO };
-  return { total: settings.shown || 6 };
+export function quota(settings) {
+  const total = settings.shown || MAX_LIES;
+  if (!settings.teams) return { total };
+  // Rounding up must not take the teams' shares past what fits.
+  const most = Math.floor(MAX_LIES / settings.teams);
+  return { perTeam: Math.min(most, Math.max(1, Math.round(total / settings.teams))) };
 }
 
-/** Numbers of questions that give everyone equal turns at being shown, or [] if it is always equal. */
+/** Numbers of questions that give everyone equal turns at being shown, or [] if it is always equal or no number works. */
 export function evenQuestionCounts(settings, players) {
   if (settings.mode !== 'bluff') return [];
-  const q = quota(settings, players.length);
+  const q = quota(settings);
   const groups = settings.teams
     ? groupBy(players, (p) => p.team).map((g) => [g.length, q.perTeam])
     : [[players.length, q.total]];
@@ -213,7 +212,7 @@ export function chooseShown(answers, players, settings, rng = Math.random) {
   const byId = new Map(players.map((p) => [p.id, p]));
   const queue = shuffle(answers.filter((a) => byId.has(a.player_id)), rng)
     .sort((a, b) => byId.get(a.player_id).shown - byId.get(b.player_id).shown);
-  const q = quota(settings, players.length);
+  const q = quota(settings);
   const chosen = new Map();
   const used = new Map();
   for (const answer of queue) {
@@ -242,7 +241,7 @@ export function chooseShown(answers, players, settings, rng = Math.random) {
  * because those are their only way to score on it.
  */
 export function buildOptions(question, answers, players, settings, rng = Math.random, setterPlaying = false) {
-  const crowded = setterPlaying && !settings.teams && quota(settings, players.length).total > MAX_OPTIONS - 2;
+  const crowded = setterPlaying && !settings.teams && quota(settings).total > MAX_OPTIONS - 2;
   const lies = chooseShown(answers, players, crowded ? { ...settings, shown: MAX_OPTIONS - 2 } : settings, rng).map((l) => ({ ...l, kind: 'player' }));
   const options = [...lies, { text: question.answer, authors: [], kind: 'truth' }];
   const target = Math.max(MIN_OPTIONS, setterPlaying ? Math.min(MAX_OPTIONS, options.length + SETTER_SAMPLES) : 0);

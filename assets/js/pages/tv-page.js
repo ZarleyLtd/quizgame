@@ -99,9 +99,9 @@
   }
 
   /** Puts the picture, if there is one, beside everything below the question. */
-  function beside(parts) {
+  function beside(parts, narrow) {
     var side = picture();
-    return side ? [parts[0], parts[1], el('div', 'split', el('div', 'main', parts.slice(2)), side)] : parts;
+    return side ? [parts[0], parts[1], el('div', 'split' + (narrow ? ' narrow' : ''), el('div', 'main', parts.slice(2)), side)] : parts;
   }
 
   /* ---------- Stages ---------- */
@@ -229,16 +229,17 @@
   }
 
   function vote(at) {
-    var size = view.question.text.length > 80 || view.question.picture ? 'lengthy' : '';
+    var many = view.options.length > 9;
+    var size = view.question.text.length > 80 || view.question.picture ? 'lengthy' + (many ? ' packed' : '') : '';
     if (at.step === 'ask') return beside([header(true), isQuick() ? question(size) : el('h2', size, view.question.text)]);
     return beside([
       header(true),
       el('h2', size, view.question.text),
-      el('ul', 'answers' + (view.options.length > 6 ? '' : ' roomy'), view.options.map(function (o) {
+      el('ul', 'answers' + (many ? ' packed' : view.options.length > 6 ? '' : ' roomy'), view.options.map(function (o) {
         return el('li', o.text.length > 32 ? 'long' : '', o.text);
       })),
       el('p', 'progress', (isQuick() ? '' : 'Which one is true?  ') + view.progress.done.length + ' of ' + view.progress.expected + (isQuick() ? ' have answered' : ' have voted'))
-    ]);
+    ], many);
   }
 
   /* QuizMaster mode */
@@ -315,6 +316,13 @@
     ]);
   }
 
+  /** The wrong answers that fooled nobody, or only who wrote them if there are too many to fit. */
+  function fooledNobody(quiet) {
+    var full = quiet.map(function (o) { return o.text + ' (' + names(o.authors).join(', ') + ')'; }).join(',  ');
+    if (full.length <= (view.question.picture ? 150 : 240)) return full;
+    return quiet.map(function (o) { return names(o.authors).join(', '); }).join(', ');
+  }
+
   function reveal() {
     var at = revealAt();
     if (isQuick()) return quickReveal(at.step === 'truth');
@@ -332,12 +340,10 @@
     var quiet = r.options.filter(function (o) { return o.kind === 'player' && !o.voters.length; });
     return beside(parts.concat(el('div', 'middle',
       el('p', 'lead', 'The truth is'),
-      el('p', 'card truth', truth.text),
+      el('p', 'card truth' + (quiet.length > 4 && truth.text.length > 32 ? ' long' : ''), truth.text),
       el('p', 'lead', truth.voters.length ? nameList(truth.voters) + ' got it right' : 'Nobody got it right!'),
       r.fact ? el('p', 'fact', r.fact) : null,
-      at.all && quiet.length ? el('p', 'quiet', 'Fooled nobody:  ' + quiet.map(function (o) {
-        return o.text + ' (' + names(o.authors).join(', ') + ')';
-      }).join(',  ')) : null)));
+      at.all && quiet.length ? el('p', 'quiet', 'Fooled nobody:  ' + fooledNobody(quiet)) : null)));
   }
 
   /** Remembers a row's scores for animateBoards. Players have an id; teams have a number. */

@@ -173,6 +173,11 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .answers .long { font-size: 1.8rem; }
 .answers.roomy li { width: 44.2rem; height: 7.6rem; font-size: 2.8rem; }
 .answers.roomy .long { font-size: 2.2rem; }
+/* 10 to 12 answers */
+.answers.packed li { height: 6.9rem; margin: 0.4rem 0.7rem; font-size: 2.2rem; }
+.answers.packed .long { font-size: 1.8rem; }
+#screen h2.packed { margin-bottom: 1rem; font-size: 2.6rem; }
+.packed + .progress { margin: 0.8rem 0 0; }
 
 .results li { flex-direction: column; }
 .answers.results li { height: 9.2rem; }
@@ -183,6 +188,7 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 
 .card { margin: 1rem 0; padding: 1.8rem 4rem; border-radius: 1.4rem; background: #ffd23f; color: #24123a; font-size: 4.6rem; font-weight: 700; line-height: 1.1; }
 .card.truth { background: #7ee2a8; }
+#screen .card.long { padding: 1.2rem 3rem; font-size: 3.2rem; } /* room for everyone who fooled nobody */
 .byline { margin: 1rem 0; color: #ffd23f; font-size: 3rem; font-weight: 700; opacity: 1; transition: opacity 0.4s; }
 .byline.unseen { visibility: visible; opacity: 0; }
 .fact { max-width: 70rem; margin: 1.4rem 0 0; font-size: 2.2rem; }
@@ -211,6 +217,9 @@ h2 { margin: 0 0 2rem; font-size: 4rem; line-height: 1.15; }
 .split .answers.roomy li { height: 8rem; margin: 0.6rem 0.7rem; font-size: 2.3rem; }
 .split .answers .long { font-size: 1.5rem; }
 .split .answers.roomy .long { font-size: 1.9rem; }
+.split.narrow .picture { width: 26rem; margin-left: 2rem; }
+.split .answers.packed li { width: 29.9rem; height: 4.6rem; margin: 0.25rem 0.7rem; padding: 0 0.8rem; font-size: 1.7rem; }
+.split .answers.packed .long { font-size: 1.35rem; }
 .split .card { padding: 1.6rem 2.4rem; font-size: 3.6rem; }
 .split .answers.results li { height: 8.6rem; margin: 0.5rem 0.7rem; }
 .split .answers.results .long { font-size: 1.6rem; }

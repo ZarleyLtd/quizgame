@@ -10,14 +10,21 @@ const people = (n, team = () => null) => Array.from({ length: n }, (_, i) => ({
 }));
 // Made-up question: real ones never go in this repo.
 const Q = { id: 'q', text: 'Test question?', answer: 'Purple Teapot', accepted: [], samples: ['Red kettle', 'Green mug', 'Blue spoon', 'Old boot'], category: 'Family', setter_id: 's1', setter_name: 'Setter Sue' };
-const lies = (players) => players.map((p) => ({ player_id: p.id, text: 'LIE ' + 'ABCDEFGHIJ'[+p.id.slice(1)].repeat(4) }));
+const lies = (players) => players.map((p) => ({ player_id: p.id, text: 'LIE ' + String.fromCharCode(65 + (+p.id.slice(1) % 26)).repeat(4 + Math.floor(+p.id.slice(1) / 26)) }));
 
-test('a setter who is playing always has wrong answers shown, and the TV never has more than nine', () => {
-  for (const n of [2, 4, 7, 8]) {
+test('a setter who is playing always has wrong answers shown, and the TV never has more than twelve', () => {
+  for (const n of [2, 4, 8, 10, 11, 12, 14]) {
     const p = people(n);
     const o = R.buildOptions(Q, lies(p.slice(1)), p, settings(), Math.random, true);
     assert.ok(o.filter((x) => x.kind === 'sample').length >= 1, n + ' players');
-    assert.ok(o.length >= 5 && o.length <= 9, n + ' players: ' + o.length);
+    assert.ok(o.length >= 5 && o.length <= 12, n + ' players: ' + o.length);
+  }
+  for (const teams of [2, 3, 4, 5, 6]) {
+    for (const shown of [0, 8, 11]) {
+      const p = people(30, (i) => (i % teams) + 1);
+      const o = R.buildOptions(Q, lies(p.slice(1)), p, settings({ teams, shown }), Math.random, true);
+      assert.ok(o.some((x) => x.kind === 'sample') && o.length <= 12, teams + ' teams: ' + o.length);
+    }
   }
   const p = people(8);
   assert.equal(R.buildOptions(Q, lies(p), p, settings()).filter((x) => x.kind === 'sample').length, 0);
