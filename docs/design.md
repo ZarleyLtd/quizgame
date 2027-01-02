@@ -18,8 +18,8 @@ The main decisions are listed in [section 11](#11-main-decisions).
 
 | Stage | TV | Phone | Ends when |
 |---|---|---|---|
-| Write | Question, countdown, number finished | Box for a wrong answer | Everyone finishes, or 60 seconds pass |
-| Vote | Question and all the answers | The answers to choose from | Everyone votes, or 30 seconds pass |
+| Write | Question, countdown, number finished | Box for a wrong answer | Everyone finishes, or 45 seconds pass |
+| Vote | Question and all the answers | The answers to choose from | Everyone votes, or 20 seconds pass |
 | Reveal | Each wrong answer that fooled someone, who wrote it and who fell for it, then the truth | "Watch the TV", then your own result | The host taps Next |
 | Scores | Leaderboard | Your score and position | The host taps Next |
 
@@ -35,8 +35,9 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 | Points for each person fooled | 500 | 0 to 1,000 |
 | Reduce fooling points in large groups | On | On or off |
 | Final question counts double | On | On or off |
-| Time to write | 60 seconds | 30, 45, 60, 90 or no limit |
-| Time to vote | 30 seconds | 20, 30, 45, 60 or no limit |
+| Time to write | 45 seconds | 30, 45, 60, 90 or no limit |
+| Time to vote | 20 seconds | 20, 30, 45, 60 or no limit |
+| Time to answer in Quick quiz | 30 seconds | 20, 30, 45, 60 or no limit |
 | Wrong answers shown | Automatic (section 2) | Automatic, or 3 to 11 in total |
 | Scale up short-handed teams | On | On or off |
 | Points for fooling a teammate | Off | On or off |
@@ -70,7 +71,7 @@ The host chooses Bluff, Quick quiz or QuizMaster. The sections above describe Bl
 
 ### Quick quiz
 
-- Each question goes straight to choosing an answer, with the usual time to vote. The true answer is mixed with up to 4 of the question's samples.
+- Each question goes straight to choosing an answer, with its own time limit, usually 30 seconds. The true answer is mixed with up to 4 of the question's samples.
 - The TV then shows all the answers at once, with the true one highlighted and the names of who chose each.
 - Only the points for the truth apply (plus the setter's points on a family question), including the double final question and the scaling for short-handed teams. The settings about writing and fooling are hidden.
 

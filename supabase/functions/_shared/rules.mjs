@@ -23,8 +23,9 @@ export const DEFAULT_SETTINGS = {
   foolPoints: 500,
   scaleFooling: true,
   doubleFinal: true,
-  writeSecs: 60, // 0 = no limit
-  voteSecs: 30,
+  writeSecs: 45, // 0 = no limit
+  voteSecs: 20,
+  quickSecs: 30, // to answer in Quick quiz
   shown: 0, // 0 = automatic, otherwise 3 to 11 in total
   scaleTeams: true,
   foolTeammates: false,
@@ -40,7 +41,7 @@ export const DEFAULT_SETTINGS = {
 
 const CHOICES = { mode: ['bluff', 'quick', 'master'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
 /** Settings that don't affect scoring, so the host can change them during a game. Rounds already asked keep their category. */
-const ANYTIME_KEYS = ['title', 'writeSecs', 'voteSecs', 'quizSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
+const ANYTIME_KEYS = ['title', 'writeSecs', 'voteSecs', 'quickSecs', 'quizSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
@@ -62,6 +63,7 @@ const LIMITS = {
   foolPoints: [0, 1000],
   writeSecs: [0, 180],
   voteSecs: [0, 180],
+  quickSecs: [0, 180],
   quizSecs: [0, 180],
   shown: [0, MAX_LIES],
 };

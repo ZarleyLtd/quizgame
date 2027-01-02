@@ -192,6 +192,18 @@ test('quick quiz: no writing, sample answers only, nothing leaks, no fooling poi
   assert.equal(s.game.stage, 'vote'); assert.equal(s.game.round_no, 2);
 });
 
+test('Bluff has shorter timers than Quick quiz, which keeps its own', () => {
+  const now = Date.now();
+  const game = (mode, x) => ({
+    game: { stage: 'lobby', round_no: 0, settings: { mode, teleprinter: false, ...x }, host_id: 'p0' }, players: people(3), question: Q, answers: [], votes: [],
+  });
+  const left = (patch) => (Date.parse(patch.game.deadline) - now) / 1000;
+  assert.equal(left(S.openQuestion(game('bluff'), Q, now)), 45);
+  assert.equal(left(S.closeWriting(game('bluff'), now)), 20);
+  assert.equal(left(S.openQuestion(game('quick', { voteSecs: 60 }), Q, now)), 30);
+  assert.equal(R.mergeSettings({}, { quickSecs: 45 }, true).quickSecs, 45);
+});
+
 test('settings: only known modes, and not during a game', () => {
   assert.equal(R.mergeSettings({}, { mode: 'quick' }).mode, 'quick');
   assert.equal(R.mergeSettings({}, { mode: 'other' }).mode, 'bluff');

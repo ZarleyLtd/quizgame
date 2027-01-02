@@ -140,7 +140,7 @@
     var s = view.settings;
     if (!host()) return facts([GAMES.bluff, GAMES.quick, GAMES.master]);
     var length = isMaster() ? [Dom.plural(s.rounds, 'round') + ' of ' + Dom.plural(s.perRound, 'question'), 'Time to answer: ' + seconds(s.quizSecs)]
-      : [Dom.plural(s.questions, 'question'), isQuick() ? 'Time to answer: ' + seconds(s.voteSecs) : 'Time to write: ' + seconds(s.writeSecs)];
+      : [Dom.plural(s.questions, 'question'), isQuick() ? 'Time to answer: ' + seconds(s.quickSecs) : 'Time to write: ' + seconds(s.writeSecs)];
     return [facts([GAMES[s.mode], length, s.teams ? [s.teams + ' teams', isMaster() ? 'One answer sheet each' : 'Choose yours on your phone'] : ['No teams', 'Everyone for themselves']]),
       el('p', 'subjects', subjects())];
   }

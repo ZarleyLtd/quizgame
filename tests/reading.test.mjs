@@ -15,9 +15,9 @@ const snap = (stage, settings, options) => ({
 test('the timer starts once the question has been asked', () => {
   const plain = { phrases: false, teleprinter: false };
   const start = (settings) => Date.parse(S.openQuestion(snap('lobby', settings), Q, now).game.deadline) - now;
-  assert.equal(start(plain), 60000, 'no wait when the extras are off');
-  assert.equal(start({ ...plain, teleprinter: true }), 60000 + 65 * Q.text.length);
-  assert.equal(start({ phrases: true }), 60000 + S.PHRASE_MS + 65 * Q.text.length);
+  assert.equal(start(plain), 45000, 'no wait when the extras are off');
+  assert.equal(start({ ...plain, teleprinter: true }), 45000 + 65 * Q.text.length);
+  assert.equal(start({ phrases: true }), 45000 + S.PHRASE_MS + 65 * Q.text.length);
   assert.ok(start({ read: 'tv' }) > start({}), 'reading takes longer than typing');
   assert.equal(S.openQuestion(snap('lobby', { read: 'tv', writeSecs: 0 }), Q, now).game.deadline, null);
 });
@@ -58,7 +58,7 @@ test('no voices, whatever a game has saved, while they are switched off', () => 
   R.VOICES.phrases = R.VOICES.reading = false;
   const s = snap('lobby', { phrases: true, read: 'tv' });
   assert.deepEqual([S.settingsOf(s).phrases, S.settingsOf(s).read], [false, 'off']);
-  assert.equal(Date.parse(S.openQuestion(s, Q, now).game.deadline) - now, 60000 + 65 * Q.text.length, 'no wait for a voice');
+  assert.equal(Date.parse(S.openQuestion(s, Q, now).game.deadline) - now, 45000 + 65 * Q.text.length, 'no wait for a voice');
   assert.equal(S.tvView(snap('write', { read: 'tv' }), now).speech, undefined);
 });
 
@@ -81,7 +81,7 @@ test('a question\'s sound plays after the question, and the timer waits for it',
   const s = snap('write', {});
   s.round.picture_url = url;
   const view = S.tvView(s, now);
-  assert.equal(Date.parse(opened.game.deadline), view.startAt + 60000);
+  assert.equal(Date.parse(opened.game.deadline), view.startAt + 45000);
   assert.deepEqual([view.question.sound, view.question.picture, view.replayAt], [url, null, null]);
 });
 

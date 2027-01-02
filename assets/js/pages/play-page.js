@@ -201,7 +201,7 @@
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     if (view.stage === 'quiz') section('clock', [view.me.isHost, view.paused, !!view.deadline, view.quiz.closing], quizClock);
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.quizSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
+    section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.quickSecs, view.settings.quizSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
@@ -437,8 +437,8 @@
   }
 
   function timings() {
-    return [isQuick() ? null : choice('writeSecs', 'Time to write', SECS([30, 45, 60, 90, 0])),
-      choice('voteSecs', isQuick() ? 'Time to answer' : 'Time to vote', SECS([20, 30, 45, 60, 0]))];
+    if (isQuick()) return [choice('quickSecs', 'Time to answer', SECS([20, 30, 45, 60, 0]))];
+    return [choice('writeSecs', 'Time to write', SECS([30, 45, 60, 90, 0])), choice('voteSecs', 'Time to vote', SECS([20, 30, 45, 60, 0]))];
   }
 
   function quizTime() { return choice('quizSecs', 'Time for each question', SECS([20, 30, 45, 60, 90, 120, 0])); }
@@ -545,7 +545,7 @@
   // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
   var DEFAULTS = {
     title: '', mode: 'bluff', teams: 0, questions: 8, rounds: 4, perRound: 5, quizSecs: 60, roundCategories: [], truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
-    writeSecs: 60, voteSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
+    writeSecs: 45, voteSecs: 20, quickSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
     source: 'library', reports: true, sound: true, music: true, phrases: false, teleprinter: true, read: 'off'
   };
 
@@ -556,6 +556,12 @@
     Dom.store('restored', code);
     delete last.title; // each game has its own
     delete last.source; // decided by whether this room has a family code
+    if (last.quickSecs === undefined) {
+      // Saved before January 2027, when Bluff's times became shorter and Quick quiz got its own. The old usual times give way to the new ones.
+      last.quickSecs = last.voteSecs;
+      if (last.writeSecs === 60) delete last.writeSecs;
+      if (last.voteSecs === 30) delete last.voteSecs;
+    }
     var known = first.categories.map(function (c) { return c.name; });
     last.categories = (last.categories || []).filter(function (c) { return known.indexOf(c) >= 0; });
     last.roundCategories = (last.roundCategories || []).map(function (c) { return known.indexOf(c) >= 0 ? c : ''; });

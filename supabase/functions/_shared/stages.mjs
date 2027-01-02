@@ -139,7 +139,7 @@ export function openQuestion(snap, question, now, rng = Math.random) {
       stage,
       round_no: first ? 1 : snap.game.round_no + 1,
       stage_at: iso(now),
-      ...timed(quick ? settings.voteSecs : settings.writeSecs, now, timeline(settings, stage, question.text, options, clipMs(question.picture)).start),
+      ...timed(quick ? settings.quickSecs : settings.writeSecs, now, timeline(settings, stage, question.text, options, clipMs(question.picture)).start),
     },
     new_round: {
       question_id: question.id,
