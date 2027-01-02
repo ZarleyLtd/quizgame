@@ -9,6 +9,7 @@
   var questions = [];
   var filter = 'all';
   var open = {};
+  var place = null; // where the question being edited was in the list
 
   function api(op, body) {
     var full = { token: Account.token(), op: op };
@@ -38,6 +39,7 @@
   /** Opens a section, with a way back to the main page at the top. */
   function page(title, parts) {
     Dom.clear(root);
+    root.style.minHeight = '';
     Dom.add(root, [button('← Back to main page', 'link back', home), el('h1', '', title), parts]);
   }
 
@@ -46,7 +48,7 @@
   function load(anchor) {
     return api('list').then(function (r) {
       questions = r.questions;
-      draw();
+      redraw();
     }, problem(anchor && anchor.nodeType ? anchor : null));
   }
 
@@ -57,6 +59,19 @@
     if (q.family_id) return false;
     if (filter === 'off') return !q.active;
     return filter === 'all' || q.category === filter;
+  }
+
+  /** Draws the list again without losing the place in it. */
+  function redraw() {
+    var top = window.scrollY;
+    draw();
+    if (place) {
+      top = place.scroll;
+      var row = root.querySelector('li[data-id="' + place.id + '"]');
+      if (row) top = row.getBoundingClientRect().top + window.scrollY - place.top; // where it was on the screen
+      place = null;
+    }
+    window.scrollTo(0, top);
   }
 
   function draw() {
@@ -73,7 +88,7 @@
         return node;
       }));
     select.setAttribute('aria-label', 'Show');
-    select.onchange = function () { filter = select.value; draw(); };
+    select.onchange = function () { filter = select.value; draw(); window.scrollTo(0, 0); };
     page('Questions', [el('p', 'hint', 'Answers stay hidden until you tap Show, so that you can still play.'), select,
       el('div', 'tools', button('Add a question', 'quiet', function () { edit({ accepted: [], samples: [], category: 'General' }); })),
       el('ul', 'questions', questions.filter(matches).map(item))]);
@@ -81,18 +96,29 @@
 
   function item(q) {
     var shown = open[q.id];
-    return el('li', q.active ? '' : 'off',
+    var row = el('li', q.active ? '' : 'off',
       el('p', 'hint', (q.family ? 'Sent in by ' + (q.setter || 'someone') : q.category + (q.loaded_by ? ' · loaded by ' + q.loaded_by : '')) + ' · used ' + Dom.plural(q.times_used, 'time') + (!q.picture ? '' : Picture.isSoundName(q.picture) ? ' · has a sound' : ' · has a picture') + (q.active ? '' : ' · switched off')),
       el('p', '', q.text),
       q.flags.length ? el('p', 'flag', 'Reported: ' + q.flags.join(', ')) : null,
       shown ? el('div', 'secret', q.pictureUrl ? shownPicture(q) : null, el('p', '', 'Answer: ', el('strong', '', q.answer)), el('p', '', 'Samples: ' + q.samples.join(', ')),
         q.fact ? el('p', '', q.fact) : null, q.source_url ? source(q.source_url) : null) : null,
       el('div', 'tools',
-        button(shown ? 'Hide' : 'Show', 'quiet', function () { open[q.id] = !shown; draw(); }),
+        button(shown ? 'Hide' : 'Show', 'quiet toggle', function () { toggle(q, row); }),
         shown ? button('Edit', 'quiet', function () { edit(q); }) : null,
         q.flags.length ? button('It\'s fine', 'quiet', function (b) { api('resolve', { id: q.id }).then(load, problem(b)); }) : null,
         button(q.active ? 'Switch off' : 'Switch on', 'quiet', function (b) { api('active', { id: q.id, active: !q.active }).then(load, problem(b)); }),
         button('Delete', 'quiet', function (b) { remove(q, b); })));
+    row.dataset.id = q.id;
+    return row;
+  }
+
+  /** Shows or hides one answer, leaving the rest of the page alone. */
+  function toggle(q, row) {
+    root.style.minHeight = root.offsetHeight + 'px'; // hiding the last one mustn't shorten the page and move everything
+    open[q.id] = !open[q.id];
+    var next = item(q);
+    root.querySelector('.questions').replaceChild(next, row);
+    next.querySelector('.toggle').focus({ preventScroll: true });
   }
 
   function shownPicture(q) {
@@ -139,7 +165,7 @@
       field('accepted', 'Other ways to say it, one per line', q.accepted.join('\n'), 3),
       field('samples', 'Sample wrong answers, one per line (3 to 5)', q.samples.join('\n'), 5),
       field('category', 'Category', q.category), field('fact', 'Fact to show at the reveal (optional)', q.fact, 2),
-      field('source_url', 'Source link (optional)', q.source_url), save, button('Cancel', 'quiet', draw));
+      field('source_url', 'Source link (optional)', q.source_url), save, button('Cancel', 'quiet', redraw));
     form.onsubmit = function (event) {
       event.preventDefault();
       var next = {
@@ -152,7 +178,10 @@
       }
       api('save', { question: next }).then(load, problem(save));
     };
+    var row = root.querySelector('li[data-id="' + q.id + '"]');
+    place = { id: q.id, scroll: window.scrollY, top: row ? row.getBoundingClientRect().top : 0 };
     Dom.clear(root);
+    root.style.minHeight = '';
     root.appendChild(el('h1', '', q.id ? 'Edit question' : 'New question'));
     root.appendChild(form);
     window.scrollTo(0, 0);
