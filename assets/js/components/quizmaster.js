@@ -7,11 +7,12 @@
 
   var el = Dom.el;
   var button = Dom.button;
+  var FINAL = [5, 10, 15, 30, 60, 90, 120];
 
   function create(game) {
     var opened = {};     // questions the quizmaster has opened or closed, by id
     var unfolded = {};   // questions that were open when the checking began, which stay open as they are marked
-    var finalSecs = 30;  // for the final countdown
+    var finalSecs = FINAL.indexOf(Dom.store('final_secs')) >= 0 ? Dom.store('final_secs') : 5; // for the final countdown, as last chosen
     var past = null;     // an earlier round being looked at: { round, marking }
 
     function quiz() { return game.view().quiz; }
@@ -123,13 +124,16 @@
         return [el('p', '', 'The final countdown is on the TV and everyone\'s phones. The answers lock when it ends.'),
           button('Stop the countdown', 'quiet', function (b) { act(b, 'quizFinal', { secs: 0 }); }), complete('link', 0)];
       }
-      var select = el('select', '', [15, 30, 60, 90, 120].map(function (n) {
+      var select = el('select', '', FINAL.map(function (n) {
         var o = el('option', '', n + ' seconds');
         o.value = n;
         o.selected = n === finalSecs;
         return o;
       }));
-      select.onchange = function () { finalSecs = Number(select.value); };
+      select.onchange = function () {
+        finalSecs = Number(select.value);
+        Dom.store('final_secs', finalSecs);
+      };
       return el('div', 'secret', el('p', 'hint', 'Give everyone a last chance to change their answers. They lock when the countdown ends.'),
         el('label', 'row', el('span', '', 'Final countdown'), select),
         button('Start the final countdown', 'big', function (b) { act(b, 'quizFinal', { secs: finalSecs }); }),

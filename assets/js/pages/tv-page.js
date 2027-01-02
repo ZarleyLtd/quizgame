@@ -506,6 +506,7 @@
   /** Redraws only when something visible has changed. */
   function draw() {
     if (!view) return;
+    var isNew = false;
     var at = view.stage === 'quiz' && view.quiz.closing ? { step: 'closing' } : view.stage === 'reveal' ? revealAt() : view.stage === 'write' || view.stage === 'vote' || (view.stage === 'quiz' && view.question) ? askingAt()
       : view.stage === 'answers' ? { step: sync.now() < view.revealAt ? 'intro' : 'truth' }
       : view.stage === 'final' ? finalAt() : { step: '' };
@@ -517,7 +518,7 @@
       clockNode = null;
       var last = scene;
       scene = [view.gameNo, view.roundNo, view.stage, at.step].join(' ');
-      var isNew = scene !== last;
+      isNew = scene !== last;
       // The rest of a screen whose question is already showing. The question must not move or fade again.
       var more = isNew && at.step === 'go' && last === [view.gameNo, view.roundNo, view.stage, 'ask'].join(' ');
       if (isNew) seen = {};
@@ -542,14 +543,16 @@
     var needed = view.stage === 'lobby' ? view.settings.sound || view.settings.music || view.settings.phrases : view.question && view.question.sound;
     soundButton.hidden = !(needed && Sounds.blocked());
     if (clockNode) {
+      var warn = view.settings.warnSecs;
       var left = view.deadline ? Math.max(0, Math.ceil((view.deadline - sync.now()) / 1000)) : null;
       var waiting = !view.paused && sync.now() < view.startAt;
       clockNode.textContent = view.paused ? 'Paused' : waiting ? (view.speech || view.settings.read === 'phone' || Clip.playing() ? 'Listen' : '') : left === null ? '' : left;
-      if (!view.paused && !waiting && left && left < 10 && left !== lastTick) sound('tick');
-      if (!view.paused && !waiting && left === 10 && left !== lastTick) { sound('warning'); phrase('hurry'); }
+      if (!view.paused && !waiting && left && left < warn && left !== lastTick) sound('tick');
+      // A countdown that starts this short has its own sound.
+      if (!view.paused && !waiting && !isNew && left === warn && left !== lastTick) { sound('warning'); phrase('hurry'); }
       lastTick = left;
-      music = view.settings.music && !isMaster() && !view.paused && !waiting && (left === null || left > 10) && !Clip.playing();
-      clockNode.className = 'clock' + (view.stage === 'quiz' && view.quiz.closing ? ' final' : '') + (view.paused ? ' paused' : '') + (left !== null && left <= 10 && !view.paused && !waiting ? ' hurry' : '');
+      music = view.settings.music && !isMaster() && !view.paused && !waiting && (left === null || left > warn) && !Clip.playing();
+      clockNode.className = 'clock' + (view.stage === 'quiz' && view.quiz.closing ? ' final' : '') + (view.paused ? ' paused' : '') + (left !== null && left <= warn && !view.paused && !waiting ? ' hurry' : '');
     }
     Music.want(music); // it stops for the ding-ding
   }

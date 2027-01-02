@@ -123,6 +123,8 @@ test('the final countdown locks the round', () => {
   const sheet = [row(1, 'Teapot'), row(2, 'Mug')];
   assert.equal(M.finalPatch(snap('quiz', sheet, { shown: 1 }), 30, now), null, 'not before the last question');
   for (const secs of [NaN, 0, 3, 999]) assert.equal(M.finalPatch(snap('quiz', sheet), secs, now), null);
+  const short = M.finalPatch(snap('quiz', sheet), 5, now).game;
+  assert.equal(Date.parse(short.deadline), now + 5000, 'the usual length');
   const s = snap('quiz', sheet);
   Object.assign(s.game, M.finalPatch(s, 30, now).game);
   assert.deepEqual([Date.parse(s.game.deadline), M.tvView(s, now).quiz.closing, M.isDue(s, now + 30000), M.isDue(s, now + 31600)], [now + 30000, true, false, true]);

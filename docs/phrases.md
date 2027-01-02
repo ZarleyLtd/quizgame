@@ -10,7 +10,7 @@ The game uses sound effects only until there are recordings of real voices. Thes
 | `write` | Players can write their fake answers | Enter your fake answers now!<br>Time to make something up!<br>Fool your friends. Start typing! |
 | `vote` | Voting opens | Which one is true?<br>Spot the real answer!<br>One of these is true. Choose carefully. |
 | `choose` | Quick quiz: the answers appear | Choose your answer now!<br>What do you think? |
-| `hurry` | Ten seconds left | Ten seconds left!<br>Hurry up! Nearly out of time. |
+| `hurry` | The warning before time runs out. The host chooses when, so don't name a number | Time's nearly up!<br>Hurry up! Nearly out of time. |
 | `reveal` | The reveal starts | Let's see who fell for what.<br>Time to find out who was fooled. |
 | `answer` | Quick quiz: the reveal starts | Let's see who got it right.<br>Time for the real answer. |
 | `scores` | The scoreboard appears | Here are the scores.<br>Let's look at the scoreboard. |

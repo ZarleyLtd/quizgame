@@ -38,6 +38,7 @@ These sit in a "More settings" section on the host's phone, so that starting a g
 | Time to write | 45 seconds | 30, 45, 60, 90 or no limit |
 | Time to vote | 20 seconds | 20, 30, 45, 60 or no limit |
 | Time to answer in Quick quiz | 30 seconds | 20, 30, 45, 60 or no limit |
+| Warning before time runs out | 5 seconds | 5, 10 or 15 |
 | Wrong answers shown | Automatic (section 2) | Automatic, or 3 to 11 in total |
 | Scale up short-handed teams | On | On or off |
 | Points for fooling a teammate | Off | On or off |
@@ -83,7 +84,7 @@ A pub quiz. The host is the **quizmaster**, who asks the questions and marks the
 - **Teams** share one answer sheet. Anyone in the team can fill it in, and everyone in it sees the changes and who made them. Without teams, each player has a sheet.
 - **Points:** one for each right answer. There are no doubled questions or scaling for short-handed teams.
 - **Timer:** the quizmaster shows each round's first question. After that, the next one follows when the time for each question is up (usually 60 seconds, or no limit). The quizmaster can pause it or move on early, and showing an earlier question again pauses it. Answers stay open until the round is completed, which this timer never does. No music plays, because the quizmaster may be talking.
-- **Final countdown:** after a round's last question, the quizmaster can start a countdown of 15 to 120 seconds. It fills the TV and shows on every phone, so that people can finish or change their answers. The answers lock when it ends. The quizmaster can pause or stop it, or complete the round without one.
+- **Final countdown:** after a round's last question, the quizmaster can start a countdown of 5 to 120 seconds, usually 5. Their phone remembers the last choice. It fills the TV and shows on every phone, so that people can finish or change their answers. The answers lock when it ends. The quizmaster can pause or stop it, or complete the round without one.
 
 Each round goes through these stages, moved on by the quizmaster:
 
@@ -278,7 +279,7 @@ What the page needs:
 - **Simple code:** TV browsers can be much older than phone browsers. The owner's Samsung runs a 2017 one (Chromium 56), so the TV page must work in that.
 - **Sizing:** text scales with the screen and stays away from the edges, which some TVs crop.
 - **Recovery:** the room code is kept in the page address, so refreshing or reopening the page returns to the game.
-- **Sound:** short effects on the TV, made in the browser, on by default. A "ding-ding" warns that ten seconds are left, followed by a tick for each second. The game must make sense without them. If the browser blocks sound, the lobby shows a **Turn sound on** button.
+- **Sound:** short effects on the TV, made in the browser, on by default. A "ding-ding" warns that time is running out, usually when 5 seconds are left, followed by a tick for each second. The clock turns red too. The host can choose 5, 10 or 15 seconds. The game must make sense without them. If the browser blocks sound, the lobby shows a **Turn sound on** button.
 - **Background music:** plays quietly while a timer runs and stops at the ding-ding. With no time limit it plays until everyone has finished. It pauses with the game, and the host can turn it off. The tune is "Sneaky Quirky" by leberch, from [Pixabay](https://pixabay.com/music/sneaky-sneaky-quirky-375841/), used under its Content License.
 - **Typing out the question:** the TV types each question letter by letter, about 15 letters a second, with soft clicks. Phones say "Watch the TV" until it has finished, and only then does the timer start. When voting opens, all the answers appear together. In Quick quiz they follow a pause of about two seconds.
 - **Spoken phrases:** switched off until there are recordings of real voices, because the owner found the computer voice too artificial (29 December 2026). The suggested lines and how to add recordings are in `docs/phrases.md`.

@@ -201,7 +201,7 @@
     if (view.stage === 'write' || view.stage === 'vote') section('clock', 0, function () { return el('p', 'clock'); });
     if (view.stage === 'quiz') section('clock', [view.me.isHost, view.paused, !!view.deadline, view.quiz.closing], quizClock);
     STAGES[view.stage](shown);
-    section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.quickSecs, view.settings.quizSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
+    section('controls', [view.me.isHost, view.me.out, view.paused, shown, canReplay(), view.players.map(function (p) { return [p.id, p.name, p.isHost]; }), view.settings.writeSecs, view.settings.voteSecs, view.settings.quickSecs, view.settings.quizSecs, view.settings.warnSecs, view.settings.reports, view.settings.sound, view.settings.music, view.settings.phrases, view.settings.teleprinter, view.settings.read,
       view.family && view.family.setters, view.me.setterId, Account.get() && Account.get().nickname], controls);
     tick();
   }
@@ -232,7 +232,7 @@
     var early = !view.paused && sync.now() < view.startAt;
     if (view.stage === 'quiz') part.node.firstChild.textContent = countdown(left);
     else part.node.firstChild.textContent = view.paused ? 'Paused' : early ? '' : left === null ? '' : left + ' s';
-    part.node.className = 'clock' + (part.node.children.length > 1 ? ' master' : '') + (view.stage === 'quiz' && view.quiz.closing ? ' closing' : '') + (left !== null && left <= 10 && !early ? ' hurry' : '');
+    part.node.className = 'clock' + (part.node.children.length > 1 ? ' master' : '') + (view.stage === 'quiz' && view.quiz.closing ? ' closing' : '') + (left !== null && left <= view.settings.warnSecs && !early ? ' hurry' : '');
     // Send a half-finished answer rather than lose it.
     if (view.stage === 'write' && left === 0 && !view.me.answer && !sittingOut() && draft.trim() && !tick.sent) {
       tick.sent = true;
@@ -437,9 +437,11 @@
   }
 
   function timings() {
-    if (isQuick()) return [choice('quickSecs', 'Time to answer', SECS([20, 30, 45, 60, 0]))];
-    return [choice('writeSecs', 'Time to write', SECS([30, 45, 60, 90, 0])), choice('voteSecs', 'Time to vote', SECS([20, 30, 45, 60, 0]))];
+    if (isQuick()) return [choice('quickSecs', 'Time to answer', SECS([20, 30, 45, 60, 0])), warning()];
+    return [choice('writeSecs', 'Time to write', SECS([30, 45, 60, 90, 0])), choice('voteSecs', 'Time to vote', SECS([20, 30, 45, 60, 0])), warning()];
   }
+
+  function warning() { return choice('warnSecs', 'Warning before time runs out', SECS([5, 10, 15])); }
 
   function quizTime() { return choice('quizSecs', 'Time for each question', SECS([20, 30, 45, 60, 90, 120, 0])); }
 
@@ -524,7 +526,7 @@
   function masterForm() {
     var rounds = [];
     for (var i = 1; i <= view.settings.rounds; i++) rounds.push(roundCategory(i, 'Round ' + i));
-    var more = el('details', '', el('summary', '', 'More settings'), comforts());
+    var more = el('details', '', el('summary', '', 'More settings'), warning(), comforts());
     more.open = moreOpen;
     more.ontoggle = function () { moreOpen = more.open; };
     return [el('h2', '', 'Game settings'),
@@ -545,7 +547,7 @@
   // Must match DEFAULT_SETTINGS in supabase/functions/_shared/rules.mjs.
   var DEFAULTS = {
     title: '', mode: 'bluff', teams: 0, questions: 8, rounds: 4, perRound: 5, quizSecs: 60, roundCategories: [], truthPoints: 1000, foolPoints: 500, scaleFooling: true, doubleFinal: true,
-    writeSecs: 45, voteSecs: 20, quickSecs: 30, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
+    writeSecs: 45, voteSecs: 20, quickSecs: 30, warnSecs: 5, shown: 0, scaleTeams: true, foolTeammates: false, categories: [],
     source: 'library', reports: true, sound: true, music: true, phrases: false, teleprinter: true, read: 'off'
   };
 
@@ -863,7 +865,7 @@
       }));
       items.push(el('div', '', timings()));
     }
-    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', isMaster() ? quizTime() : null, comforts(), isMaster() ? null : reportsToggle()));
+    if (host && stage !== 'lobby' && stage !== 'final') items.push(el('div', '', isMaster() ? [quizTime(), warning()] : null, comforts(), isMaster() ? null : reportsToggle()));
     if (stage !== 'lobby' && stage !== 'final' && view.family && view.family.setters.length && !view.me.out) {
       items.push(el('div', '', setterChoice('Your family questions')));
     }

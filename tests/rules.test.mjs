@@ -204,6 +204,12 @@ test('Bluff has shorter timers than Quick quiz, which keeps its own', () => {
   assert.equal(R.mergeSettings({}, { quickSecs: 45 }, true).quickSecs, 45);
 });
 
+test('the warning before time runs out is 5 to 15 seconds, and can change during a game', () => {
+  assert.equal(R.DEFAULT_SETTINGS.warnSecs, 5);
+  assert.equal(R.mergeSettings({}, { warnSecs: 15 }, true).warnSecs, 15);
+  for (const warnSecs of [0, 4, 16, 'x']) assert.equal(R.mergeSettings({}, { warnSecs }).warnSecs, 5);
+});
+
 test('settings: only known modes, and not during a game', () => {
   assert.equal(R.mergeSettings({}, { mode: 'quick' }).mode, 'quick');
   assert.equal(R.mergeSettings({}, { mode: 'other' }).mode, 'bluff');

@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = {
   writeSecs: 45, // 0 = no limit
   voteSecs: 20,
   quickSecs: 30, // to answer in Quick quiz
+  warnSecs: 5, // how long before time runs out the TV warns everyone
   shown: 0, // 0 = automatic, otherwise 3 to 11 in total
   scaleTeams: true,
   foolTeammates: false,
@@ -33,7 +34,7 @@ export const DEFAULT_SETTINGS = {
   source: 'library', // or 'family': the family's own questions first. Needs a family code
   reports: true, // players can report a problem with a question
   sound: true, // sound effects on the TV
-  music: true, // on the TV while a timer runs, until ten seconds are left
+  music: true, // on the TV while a timer runs, until the warning that time is running out
   phrases: false, // short spoken phrases on the TV, such as "Enter your fake answers now!"
   teleprinter: true, // the TV types out the question, then shows the answers after a pause
   read: 'off', // or 'tv' or 'phone': what reads questions and answers aloud. 'phone' is the host's
@@ -41,7 +42,7 @@ export const DEFAULT_SETTINGS = {
 
 const CHOICES = { mode: ['bluff', 'quick', 'master'], source: ['library', 'family'], read: ['off', 'tv', 'phone'] };
 /** Settings that don't affect scoring, so the host can change them during a game. Rounds already asked keep their category. */
-const ANYTIME_KEYS = ['title', 'writeSecs', 'voteSecs', 'quickSecs', 'quizSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
+const ANYTIME_KEYS = ['title', 'writeSecs', 'voteSecs', 'quickSecs', 'quizSecs', 'warnSecs', 'reports', 'sound', 'music', 'phrases', 'teleprinter', 'read', 'roundCategories'];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 40;
 export const MAX_ANSWER_LENGTH = 60;
@@ -65,6 +66,7 @@ const LIMITS = {
   voteSecs: [0, 180],
   quickSecs: [0, 180],
   quizSecs: [0, 180],
+  warnSecs: [5, 15],
   shown: [0, MAX_LIES],
 };
 
